@@ -2,6 +2,7 @@ import SidebarContent from "../components/SidebarContent";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { deleteChat, getChat, getModels, listChats, renameChat } from "../api/client";
 import { streamChat } from "../api/sse";
+import { discardRejectedTurn } from '../api/chatRecovery';
 import type { Conversation, ModelList, SavedMessage } from "../api/types";
 import MessageBubble from "../components/MessageBubble";
 
@@ -116,7 +117,10 @@ export default function ChatPage() {
       else {
         const detail = e instanceof Error ? e.message : "请求失败";
         setError(detail); update(m => ({ ...m, status: "error", error: detail }));
-        if(!accepted)setInput(text);
+        if(!accepted){
+          setInput(text);
+          setMessages(previous=>discardRejectedTurn(previous,userId,assistantId));
+        }
       }
     } finally {
       // Keep local partial output when cancellation happens before the server
