@@ -83,6 +83,7 @@ export default function ChatPage() {
     const abort = new AbortController();
     controller.current = abort;
     let key = active;
+    let accepted = false;
     const userId = -Date.now();
     const assistantId = userId - 1;
     setInput(""); setError(""); setBusy(true); setSteps([]);
@@ -94,6 +95,7 @@ export default function ChatPage() {
     try {
       await streamChat({ message: text, model, conversation_id: key, use_knowledge_base: mode==="knowledge", mode, temperature, reasoning: reasoning && mode!=="agent" }, event => {
         if (event.type === "meta" && event.conversation_id) {
+          accepted = true;
           key = event.conversation_id; setActive(key);
           if(event.run_id) update(m=>({...m,run_id:event.run_id}));
         } else if(event.type === "step" && event.event) {
@@ -114,11 +116,12 @@ export default function ChatPage() {
       else {
         const detail = e instanceof Error ? e.message : "请求失败";
         setError(detail); update(m => ({ ...m, status: "error", error: detail }));
+        if(!accepted)setInput(text);
       }
     } finally {
       // Keep local partial output when cancellation happens before the server
       // has finished recording it. Opening the conversation later reloads it.
-      if (key && !abort.signal.aborted) {
+      if (accepted && key && !abort.signal.aborted) {
         try { setMessages((await getChat(key)).messages); }
         catch { setError("无法刷新历史，本次回答仍显示在页面中。"); }
       }
