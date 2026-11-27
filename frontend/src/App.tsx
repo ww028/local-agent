@@ -33,9 +33,9 @@ export default function App() {
         <span className="brand-sub">本地优先 · 完全离线</span>
         <nav>
           <NavLink to="/" end><Icon name="chat" /><span>对话</span></NavLink>
-          <NavLink to="/terminal"><Icon name="terminal" /><span>AI终端</span></NavLink>
-          <NavLink to="/jobs"><Icon name="jobs" /><span>任务中心</span></NavLink>
           <NavLink to="/documents"><Icon name="docs" /><span>知识库</span></NavLink>
+          <NavLink to="/terminal" title="实验功能：命令可能修改文件或结束进程，使用前检查计划"><Icon name="terminal" /><span>AI终端 · 实验</span></NavLink>
+          <NavLink to="/jobs"><Icon name="jobs" /><span>任务中心</span></NavLink>
           <NavLink to="/runs"><Icon name="runs" /><span>执行记录</span></NavLink>
         </nav>
         <div id="sidebar-conversations" className="sidebar-conversations" />
