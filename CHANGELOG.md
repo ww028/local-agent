@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Quality closure
+- Added canonical terminal result contract separating planning, command execution and target verification;
+  persisted verification outcome, conservatively adapted legacy records, separated model interpretation.
+- Fixed successful no-match display, no-output exit visibility and stray zero; unified lsof field formats.
+- Added isolated real API/subprocess/restart runners, browser chat/RAG/terminal acceptance and synthetic
+  indexing failure/retry test. No clean-environment installation claim.
+- Ran actual production quick/deep routes on 10 public cases each, including four new variants;
+  saved complete outputs, timings and human conclusion/rationale adjudication. Deep exact arithmetic
+  is not a general reasoning gain; known commonsense failures remain.
+
 ### Latest workbench and reliability changes
 - Merged navigation and recent conversations into one sidebar; removed duplicate new/search controls.
 - Added question-anchor navigation and bounded context usage; retained complete SQLite history.

@@ -101,6 +101,15 @@ count questions in plain chat, which use `answer_review.exact_answer`. The draft
 is experimental and is not called by production chat routes: local tests showed regressions.
 Agent mode does not accept deep mode. See [reasoning-reliability.md](reasoning-reliability.md).
 
+## Unified terminal result
+
+`terminal/results.py` produces the same `result` for detail/transcript/UI from persisted plan,
+step status and terminal outcome. Planning, execution and verification are distinct fields;
+`message` is factual while `interpretation` is model prose. Completed generic commands do not
+imply a verified business goal. Terminal tasks persist `outcome`; legacy rows remain conservatively
+unverified without rewriting history. Known TCP observations and post-termination checks record
+verification passed/failed. See [quality report](quality-acceptance-report.md).
+
 ## SQLite records
 
 - `terminal_conversations` / `terminal_tasks` / `terminal_steps`: terminal titles, plans,

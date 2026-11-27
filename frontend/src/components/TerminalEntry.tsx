@@ -18,10 +18,11 @@ export default function TerminalEntry({task,busy,onConfirm,onCancel,onReplan}:{t
   const plan=task.plan;
   const pending=task.status==='awaiting_confirmation';
   const effects=plan?.effects?.length?plan.effects:[plan?.impact].filter(Boolean) as string[];
-  const rawOutputs=(task.steps||[]).filter(step=>step.stdout||step.stderr||step.error);
-  const digest=task.digest;
+  const rawOutputs=(task.steps||[]).filter(step=>step.stdout||step.stderr||step.error||step.exit_code!==null&&step.exit_code!==undefined);
+  const terminal = ['completed','failed','cancelled','interrupted','expired'].includes(task.status);
+  const digest=terminal && task.result ? task.result.message : task.digest;
   const result=digest||(task.status==='completed'?task.summary:undefined);
-  const explain=task.digest&&task.summary&&task.summary!==task.digest?task.summary:undefined;
+  const explain=task.result ? task.result.interpretation : task.digest&&task.summary&&task.summary!==task.digest?task.summary:undefined;
   return <article className="t-entry">
     <div className="t-row user">
       <p className="t-bubble user">{task.instruction}</p>
@@ -32,13 +33,17 @@ export default function TerminalEntry({task,busy,onConfirm,onCancel,onReplan}:{t
       <div className="t-ai-body">
         {task.status==='planning'&&<p className="t-dim">正在理解需求并生成命令…<span className="t-caret"/></p>}
         {plan&&<p className="t-goal">{plan.goal}</p>}
-        {plan?.auto_run&&<p className="t-auto"><span className="t-chip">只读查询 · 已自动执行</span><span className="t-dim">只读取信息，不改动文件或系统设置，所以没有让你再确认。</span></p>}
-        {digest&&<div className="t-result"><p className="t-result-label">结果</p><p className="t-result-text">{digest}</p>{explain&&<Markdown text={explain}/>}</div>}
+        {plan?.auto_run&&<p className="t-auto"><span className="t-chip">{['queued','running','cancelling'].includes(task.status)?'只读查询 · 自动执行中':task.status==='completed'?'只读查询 · 已自动执行':'只读查询 · 自动执行未完成'}</span><span className="t-dim">只读取信息，不改动文件或系统设置，所以没有让你再确认。</span></p>}
+        {terminal&&task.result&&<p className={task.status==='failed'?'t-fail':'t-dim'} role={task.status==='failed'?'alert':undefined}>
+          命令：{({succeeded:'已正常返回',failed:'执行失败',interrupted:'已中断',not_started:'未执行',running:'执行中'} as Record<string,string>)[task.result.execution]||task.result.execution}
+          {' · '}目标验证：{({passed:'通过',failed:'未通过',not_performed:'未进行'} as Record<string,string>)[task.result.verification]||task.result.verification}
+        </p>}
+        {digest&&<div className="t-result"><p className="t-result-label">结果</p><p className="t-result-text">{digest}</p>{explain&&<><p className="t-dim">AI 解释（非执行事实）</p><Markdown text={explain}/></>}</div>}
         {!digest&&!!result&&<div className="t-result"><p className="t-result-label">结果</p><Markdown text={result} primary/></div>}
         {task.status==='queued'&&<p className="t-dim">等待执行…</p>}
         {task.status==='running'&&<p className="t-dim">执行中…<span className="t-caret"/></p>}
         {task.status==='cancelling'&&<p className="t-dim">正在停止本任务…</p>}
-        {!!(task.steps||[]).length&&<div className="t-facts-list">
+        {(task.steps||[]).some(step=>!!step.facts)&&<div className="t-facts-list">
           {task.steps!.map(step=>step.facts&&<div className="t-facts" key={'f'+step.step_index}>
             <p>本机 {step.facts.port} 端口 · {step.facts.protocol} 监听</p>
             <p>{step.facts.listening?'发现可见监听进程':'当前用户可见范围未发现 TCP 监听'}</p>
@@ -55,7 +60,7 @@ export default function TerminalEntry({task,busy,onConfirm,onCancel,onReplan}:{t
           </div>
           <p className="t-note">也可以直接在下方输入 <kbd>y</kbd> 或 <kbd>n</kbd> 回车。确认只对应这份命令，{new Date(task.expires_at||'').toLocaleTimeString()} 前有效。</p>
         </div>}
-        {task.error&&<p className="t-fail">✗ {task.error}</p>}
+        {task.error&&!task.result&&<p className="t-fail">✗ {task.error}</p>}
         {!!rawOutputs.length&&<details className="t-details">
           <summary>查看原始输出</summary>
           <div className="t-output">
@@ -63,7 +68,7 @@ export default function TerminalEntry({task,busy,onConfirm,onCancel,onReplan}:{t
               {step.stdout&&<pre className="t-stdout">{step.stdout.replace(/\n$/,'')}</pre>}
               {step.stderr&&<pre className="t-stderr">{step.stderr.replace(/\n$/,'')}</pre>}
               {step.error&&<p className="t-fail">✗ {step.error}</p>}
-              {step.exit_code!==null&&step.exit_code!==undefined&&<p className={step.exit_code===0?'t-ok':'t-fail'}>{step.exit_code===0?'[exit 0]':'[exit '+step.exit_code+']'}</p>}
+              {step.exit_code!==null&&step.exit_code!==undefined&&<p className={step.status==='completed'?'t-ok':'t-fail'}>{step.exit_code===0?'[exit 0]':'[exit '+step.exit_code+']'}</p>}
             </div>)}
           </div>
         </details>}
@@ -76,7 +81,7 @@ export default function TerminalEntry({task,busy,onConfirm,onCancel,onReplan}:{t
             </div>)}
           </div>
         </details>}
-        {(plan||task.steps?.length)&&<details className="t-details"><summary>技术记录</summary>
+        {!!(plan||task.steps?.length)&&<details className="t-details"><summary>技术记录</summary>
           <p className="t-note">状态 {terminalLabels[task.status]||task.status} · 计划 hash {(task.plan_hash||'').slice(0,16)}… · 确认 {task.confirmed_at?new Date(task.confirmed_at).toLocaleString():plan?.auto_run?'只读自动执行':'未确认'}</p>
           {plan?.warnings?.map((w,i)=><p className="t-note" key={i}>{w}</p>)}
           <pre>{JSON.stringify({cwd:plan?.cwd,environment:plan?.environment,impact:plan?.impact,effects:plan?.effects},null,2)}</pre>

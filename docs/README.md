@@ -12,6 +12,10 @@ local-agent 是单人单机、本地优先的 RAG + Agent 工作台。项目希�
 6. [验收记录](product-acceptance.md)：自动测试、真实推理、浏览器验收分开记录。
 7. [路线图](roadmap.md)、[贡献指南](../CONTRIBUTING.md)：未完成项和协作规则。
 
+## 最新质量证据
+
+[质量闭环报告](quality-acceptance-report.md)、[人工评分结果](evaluation-adjudicated.json)、[核心API验收](core-acceptance-results.json)、[终端API验收](terminal-acceptance-results.json)、[重启验收](restart-acceptance-results.json)。复跑脚本在scripts/acceptance-*与scripts/eval-product.py，使用隔离数据，不是干净安装验证。
+
 ## 专题设计
 
 - [总方案](product-plan.md)、[知识库](knowledge-design.md)、[Agent](agent-design.md)。

@@ -18,7 +18,7 @@ export default function DocumentsPage() {
   const open=useCallback(async(id:string)=>{
     const ticket=previewGate.current.begin();selected.current=id;setPreview(null);setPreviewLoading(true);setError('');
     try { const result=await getDocument(id);if(previewGate.current.current(ticket))setPreview(result); }
-    catch(e){if(previewGate.current.current(ticket))setError(e instanceof Error?e.message:'来源不可用，文档可能已被删除。');}
+    catch(e){if(previewGate.current.current(ticket))setError('来源不可用：文档可能已删除，或本地服务暂时不可用。'+(e instanceof Error?' '+e.message:''));}
     finally{if(previewGate.current.current(ticket))setPreviewLoading(false);}
   },[]);
   useEffect(()=>()=>previewGate.current.invalidate(),[]);

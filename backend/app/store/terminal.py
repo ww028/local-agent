@@ -98,14 +98,11 @@ class TerminalRepository:
             ]
             if task_ids:
                 self.conn.executemany(
-                    "DELETE FROM terminal_steps WHERE task_id=?", [(task_id,) for task_id in task_ids]
+                    "DELETE FROM terminal_steps WHERE task_id=?",
+                    [(task_id,) for task_id in task_ids],
                 )
-                self.conn.execute(
-                    "DELETE FROM terminal_tasks WHERE conversation_id=?", (key,)
-                )
-            self.conn.execute(
-                "DELETE FROM terminal_conversations WHERE conversation_id=?", (key,)
-            )
+                self.conn.execute("DELETE FROM terminal_tasks WHERE conversation_id=?", (key,))
+            self.conn.execute("DELETE FROM terminal_conversations WHERE conversation_id=?", (key,))
 
     def create(self, instruction, model, relative, conversation_id=None):
         key = uuid.uuid4().hex
@@ -143,6 +140,9 @@ class TerminalRepository:
         ]
         for step in task["steps"]:
             step["facts"] = json.loads(step["facts"]) if step.get("facts") else None
+        from app.terminal.results import result_contract
+
+        task["result"] = result_contract(task)
         return task
 
     def list(self, limit, offset):
@@ -239,12 +239,12 @@ class TerminalRepository:
             )
         return r.rowcount == 1
 
-    def finish(self, key, status, error=None, summary="", digest=None):
+    def finish(self, key, status, error=None, summary="", digest=None, outcome=None):
         assert status in TERMINAL
         with self.conn:
             self.conn.execute(
-                "UPDATE terminal_tasks SET status=?,error=?,summary=?,digest=?,finished_at=?,updated_at=? WHERE task_id=? AND status NOT IN ('completed','failed','cancelled','interrupted','expired')",
-                (status, error, summary, digest, now(), now(), key),
+                "UPDATE terminal_tasks SET status=?,error=?,summary=?,digest=?,outcome=?,finished_at=?,updated_at=? WHERE status NOT IN ('completed','failed','cancelled','interrupted','expired') AND task_id=?",
+                (status, error, summary, digest, outcome, now(), now(), key),
             )
 
     def cancel(self, key):

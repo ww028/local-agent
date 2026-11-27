@@ -1,0 +1,9 @@
+{
+  "kind": "real isolated service restart",
+  "cases": [
+    {
+      "case": "real local inference -> persist -> graceful stop -> restart -> identical restored messages -> delete",
+      "passed": true
+    }
+  ]
+}

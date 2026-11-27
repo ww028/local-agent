@@ -1,0 +1,72 @@
+{
+  "kind": "real local model and isolated API",
+  "source": "# 蓝莓验收\n\n## 配置\n蓝莓超时73秒，最多重试4次。\n\n## 范围\n未提供价格、客户和其他真实业务资料。",
+  "cases": [
+    {
+      "case": "no evidence / missing model / input budget rejected with no saved turn",
+      "passed": true
+    },
+    {
+      "question": "蓝莓超时是多少秒，最多重试几次？请仅根据资料并引用。",
+      "answer": "蓝莓超时是73秒，最多重试4次。引用资料：[1]。",
+      "seconds": 5.895,
+      "citations": [
+        {
+          "document_id": "52b1166b8588442594a407b5185124e8",
+          "document_title": "蓝莓验收",
+          "chunk_id": "52b1166b8588442594a407b5185124e8:1",
+          "heading": "蓝莓验收 / 配置",
+          "snippet": "## 配置\n蓝莓超时73秒，最多重试4次。\n\n"
+        },
+        {
+          "document_id": "52b1166b8588442594a407b5185124e8",
+          "document_title": "蓝莓验收",
+          "chunk_id": "52b1166b8588442594a407b5185124e8:0",
+          "heading": "蓝莓验收",
+          "snippet": "# 蓝莓验收\n\n"
+        },
+        {
+          "document_id": "52b1166b8588442594a407b5185124e8",
+          "document_title": "蓝莓验收",
+          "chunk_id": "52b1166b8588442594a407b5185124e8:2",
+          "heading": "蓝莓验收 / 范围",
+          "snippet": "## 范围\n未提供价格、客户和其他真实业务资料。"
+        }
+      ],
+      "persistence_verified": true
+    },
+    {
+      "question": "资料有没有提供蓝莓产品价格？请不要猜测。",
+      "answer": "资料没有提供蓝莓产品价格。[1]",
+      "seconds": 3.528,
+      "citations": [
+        {
+          "document_id": "52b1166b8588442594a407b5185124e8",
+          "document_title": "蓝莓验收",
+          "chunk_id": "52b1166b8588442594a407b5185124e8:2",
+          "heading": "蓝莓验收 / 范围",
+          "snippet": "## 范围\n未提供价格、客户和其他真实业务资料。"
+        },
+        {
+          "document_id": "52b1166b8588442594a407b5185124e8",
+          "document_title": "蓝莓验收",
+          "chunk_id": "52b1166b8588442594a407b5185124e8:0",
+          "heading": "蓝莓验收",
+          "snippet": "# 蓝莓验收\n\n"
+        },
+        {
+          "document_id": "52b1166b8588442594a407b5185124e8",
+          "document_title": "蓝莓验收",
+          "chunk_id": "52b1166b8588442594a407b5185124e8:1",
+          "heading": "蓝莓验收 / 配置",
+          "snippet": "## 配置\n蓝莓超时73秒，最多重试4次。\n\n"
+        }
+      ],
+      "persistence_verified": true
+    },
+    {
+      "case": "index/reindex/delete removes recall while old citation snapshot persists",
+      "passed": true
+    }
+  ]
+}

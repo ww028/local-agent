@@ -472,7 +472,7 @@ def detect_port_query(path, args):
         Path(path).name != "lsof"
         or len(args) != 4
         or args[0] != "-nP"
-        or args[2:] != ["-sTCP:LISTEN", "-Fpcn"]
+        or args[2:] not in (["-sTCP:LISTEN", "-Fpcn"], ["-sTCP:LISTEN", "-Fpcfn"])
     ):
         return None
     match = re.fullmatch(r"-iTCP:(\d+)", args[1])

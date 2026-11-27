@@ -14,17 +14,14 @@ from app.terminal.plans import (
     GeneratedProposal,
     all_read_only,
     build_generated,
-    detect_version_query,
     normalize_for_intent,
     planning_context,
-    read_only_step,
     verify_any,
-    version_proposal,
     writes_anything,
 )
-from app.terminal.port_queries import query_ports, proposal as port_proposal, summary as port_summary
+from app.terminal.port_queries import summary as port_summary
 from app.terminal.runner import execute_step
-from app.terminal.termination import termination_targets, preflight, revalidate, postflight
+from app.terminal.termination import postflight, preflight, revalidate, termination_targets
 
 
 def requested_port(instruction):
@@ -199,7 +196,7 @@ def planning_system_prompt(workspace, relative_dir):
         "Answer the asked fact with the fewest steps; never append extra exploratory commands. "
         "Read-only pipelines over local files (ls | grep -E, find, cat | grep, ps | grep, launchctl list) run without a click, so keep them free of redirection, subshells and writes. "
         "Use grep -E (or egrep) whenever you need alternation; a plain grep pattern is literal. "
-        "Exit code 1 from grep/find/lsof means 'nothing matched', not an error: report it as a result, not a failure. "
+        "Interpret exit codes only for recognized command semantics; exit 1 can be an error, and shell pipelines may fail before querying all targets. "
         "Use the exact user-requested targets. Do not add operations. Use at most 4 steps. "
         "Do not use shell initialization or depend on secrets. Explain goal/steps in Chinese. Runtime context: "
         + json.dumps(context, ensure_ascii=False)
@@ -317,11 +314,16 @@ class TerminalService:
         key = task["task_id"]
         try:
             from app.terminal.capabilities import compile_request
-            plan = await compile_request(self.state.settings.terminal_workspace, task['relative_dir'], task['instruction'])
+
+            plan = await compile_request(
+                self.state.settings.terminal_workspace, task["relative_dir"], task["instruction"]
+            )
             if plan is not None:
                 self.repo.save_plan(key, plan)
-                if plan.get('auto_run'):
-                    self.repo.auto_confirm(key, {'auto_observe': True} if plan.get('observation') else None)
+                if plan.get("auto_run"):
+                    self.repo.auto_confirm(
+                        key, {"auto_observe": True} if plan.get("observation") else None
+                    )
                 return
             async with asyncio.timeout(150):
                 async with self.state.chat_lock:
@@ -434,6 +436,7 @@ class TerminalService:
         error = None
         summary = ""
         digest = None
+        outcome = None
         try:
             async with asyncio.timeout(1230):
                 plan = verify_any(
@@ -443,16 +446,30 @@ class TerminalService:
                 check_approval(plan, approval)
                 targets = termination_targets(plan)
                 identities = await preflight(targets) if targets else None
-                if targets and plan.get('target_identities') and {str(pid):identity for pid,identity in identities.items()} != plan['target_identities']:
-                    raise ValueError('进程身份与确认计划不一致，未终止任何进程，请重新规划。')
+                if (
+                    targets
+                    and plan.get("target_identities")
+                    and {str(pid): identity for pid, identity in identities.items()}
+                    != plan["target_identities"]
+                ):
+                    raise ValueError("进程身份与确认计划不一致，未终止任何进程，请重新规划。")
                 status = "completed"
                 for index, step in enumerate(plan["steps"]):
                     if targets:
                         current_pids = await revalidate(targets, identities)
-                        if step.get('kind') == 'exec' and step.get('program') == 'kill':
-                            step_pids = {int(a) for a in step['args'] if str(a).isdigit()}
+                        from pathlib import Path
+
+                        if (
+                            step.get("kind") == "exec"
+                            and Path(step.get("executable", "")).name == "kill"
+                        ):
+                            step_pids = {
+                                int(a) for a in step["args"] if str(a).isdigit() and int(a) > 1
+                            }
                             if not step_pids.issubset(current_pids):
-                                raise ValueError('该步骤的目标已不再监听原端口，停止执行，请重新规划。')
+                                raise ValueError(
+                                    "该步骤的目标已不再监听原端口，停止执行，请重新规划。"
+                                )
                     verify_any(self.state.settings.terminal_workspace, plan, task["plan_hash"])
                     step_index = index
                     self.repo.start_step(key, index)
@@ -476,18 +493,29 @@ class TerminalService:
                         status, error = "failed", result["error"]
                         break
                 records = self.repo.get(key)["steps"]
-                verified_ports = port_summary(records) if status == 'completed' else None
+                verified_ports = port_summary(records) if status == "completed" else None
                 if verified_ports:
                     digest = summary = verified_ports
+                    outcome = "observation_verified"
                     return
                 if targets and status == "completed":
                     verified, digest = await postflight(targets)
                     summary = digest
+                    outcome = "target_verified" if verified else "verification_failed"
                     if not verified:
                         status, error = "failed", "执行后目标验证未通过，未自动重试。"
                     return
-                if status == "completed" and records and all(r['exit_code'] == 0 and not r['stdout'].strip() and not r['stderr'].strip() for r in records):
-                    digest = summary = "命令已执行并正常返回（退出码0），没有文本输出；未配置效果验证，不能据此保证业务目标完成。"
+                if (
+                    status == "completed"
+                    and records
+                    and all(
+                        r["exit_code"] == 0 and not r["stdout"].strip() and not r["stderr"].strip()
+                        for r in records
+                    )
+                ):
+                    digest = summary = (
+                        "命令已执行并正常返回（退出码0），没有文本输出；未配置效果验证，不能据此保证业务目标完成。"
+                    )
                     return
                 evidence = json.dumps(
                     [
@@ -563,4 +591,4 @@ class TerminalService:
         finally:
             if step_index is not None:
                 self.repo.finish_step(key, step_index, status, error=error)
-            self.repo.finish(key, status, error, summary, digest)
+            self.repo.finish(key, status, error, summary, digest, outcome)

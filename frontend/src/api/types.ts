@@ -84,6 +84,7 @@ export interface TerminalPlan {
   steps: { action?:string;kind?:string;description:string;executable:string;args:string[];command:string;timeout_seconds:number;risk?:string;risk_reason?:string;may_access_network?:boolean }[];
 }
 export interface TerminalTask {
+  result?: {schema_version:number;stage:string;planning:string;execution:string;verification:string;outcome:string;message:string;interpretation?:string|null;completed_steps:number;planned_steps:number};
   task_id:string;instruction:string;status:string;model?:string;relative_dir?:string;
   plan?:TerminalPlan|null;plan_hash?:string|null;expires_at?:string|null;confirmed_at?:string|null;
   error?:string|null;summary?:string;digest?:string|null;created_at:string;

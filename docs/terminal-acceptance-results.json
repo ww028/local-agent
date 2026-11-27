@@ -1,0 +1,25 @@
+{
+  "kind": "real isolated API/worker/subprocess, not browser",
+  "cases": [
+    {
+      "case": "mixed ports via real API/worker/subprocess",
+      "passed": true
+    },
+    {
+      "case": "cancel before confirm produces no signal",
+      "passed": true
+    },
+    {
+      "case": "confirm TERM then verify listener removed",
+      "passed": true
+    },
+    {
+      "case": "no-target stop performs query only",
+      "passed": true
+    },
+    {
+      "case": "delete removes API conversation without replacement",
+      "passed": true
+    }
+  ]
+}

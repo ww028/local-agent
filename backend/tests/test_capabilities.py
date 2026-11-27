@@ -29,3 +29,5 @@ async def test_no_target_only_queries(tmp_path,monkeypatch):
     monkeypatch.setattr(c,'listeners',listeners)
     plan=await c.compile_request(tmp_path,'.','关闭8093端口服务')
     assert all(s['program']=='/usr/sbin/lsof' for s in plan['steps'])
+    assert plan['auto_run']
+    assert all(s.get('action')=='check_port' for s in plan['steps'])

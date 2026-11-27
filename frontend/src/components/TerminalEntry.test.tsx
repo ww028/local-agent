@@ -45,6 +45,16 @@ describe("TerminalEntry",()=>{
     expect(cancelled).toContain("重新规划");
   });
 
+  it('uses canonical result instead of conflicting model summary',()=>{
+    const html=render({...base,status:'failed',summary:'模型声称成功',error:'verification failed',result:{schema_version:1,stage:'execution',planning:'succeeded',execution:'succeeded',verification:'failed',outcome:'verification_failed',message:'命令已执行但目标仍监听',completed_steps:1,planned_steps:1},steps:[{step_index:0,status:'completed',stdout:'',stderr:'',exit_code:0}]});
+    expect(html).toContain('命令已执行但目标仍监听');
+    expect(html).not.toContain('模型声称成功');
+    expect(html).not.toContain('verification failed');
+  });
+  it('does not render a stray zero for no steps',()=>{
+    const html=render({...base,status:'failed',plan:null,steps:[],error:'计划无效'});
+    expect(html).not.toMatch(/>0</);
+  });
   it("shows a planning state before any command exists",()=>{
     const html=render({...base,status:"planning",plan:null,expires_at:null});
     expect(html).toContain("正在理解需求并生成命令");
