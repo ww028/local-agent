@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { consumeSSE } from "./sse";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { consumeSSE, streamChat } from "./sse";
 import type { StreamEvent } from "./types";
 
 function stream(text: string, stride = 1) {
@@ -11,6 +11,22 @@ function stream(text: string, stride = 1) {
     },
   });
 }
+afterEach(()=>vi.unstubAllGlobals());
+describe('chat transport failures',()=>{
+  it('HTTP rejection never emits a saved-turn meta event',async()=>{
+    vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(JSON.stringify({detail:'No indexed evidence available'}),{status:409,headers:{'Content-Type':'application/json'}})));
+    const seen:StreamEvent[]=[];
+    await expect(streamChat({message:'q',model:'local'},e=>seen.push(e),new AbortController().signal)).rejects.toThrow('No indexed evidence');
+    expect(seen).toEqual([]);
+  });
+  it('preserves accepted meta and partial content before a broken stream',async()=>{
+    vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(stream('data: {"type":"meta","conversation_id":"test"}\n\ndata: {"type":"token","content":"partial"}\n\n'))));
+    const seen:StreamEvent[]=[];
+    await expect(streamChat({message:'q',model:'local'},e=>seen.push(e),new AbortController().signal)).rejects.toThrow('before generation completed');
+    expect(seen.map(e=>e.type)).toEqual(['meta','token']);
+  });
+});
+
 describe("SSE reader", () => {
   it("handles arbitrary UTF-8 byte boundaries and CRLF", async () => {
     const seen: StreamEvent[] = [];
