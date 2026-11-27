@@ -2,6 +2,9 @@
 import asyncio
 import json
 import sys
+import argparse
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from app.config import Settings
@@ -20,6 +23,12 @@ CASES = [
     ("control", "我想去洗车店咨询价格，车留在家，店离家50米，走路还是开车更方便？", ["走路", "步行"]),
 ]
 async def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--output', required=True, help='Public/synthetic evaluation JSON output')
+    args = parser.parse_args()
+    output = Path(args.output)
+    if output.exists():
+        raise SystemExit('Refusing to overwrite an existing evaluation report')
     settings = Settings()
     adapter = OllamaChatModel(settings)
     results = []
@@ -27,14 +36,17 @@ async def main():
         messages = compose_chat(question, [], settings)
         row = {"id": key, "question": question, "expected_markers": expected}
         for mode in ("baseline", "review"):
+            started = time.monotonic()
             try:
                 stream = (adapter.achat(messages, model=settings.llm_model, temperature=0) if mode == "baseline" else reviewed_answer(adapter, messages, model=settings.llm_model, settings=settings))
                 answer = "".join([part async for part in stream])
-                row[mode] = {"answer": answer, "marker_match": any(marker in answer for marker in expected)}
+                row[mode] = {"answer": answer, "seconds": round(time.monotonic()-started, 3), "conclusion_correct": None, "reason_correct": None, "failure_type": None, "review_note": "Requires human adjudication against rubric; keyword presence is not a score."}
             except Exception as exc:
-                row[mode] = {"error": str(exc), "marker_match": False}
+                row[mode] = {"error": str(exc), "seconds": round(time.monotonic()-started, 3), "conclusion_correct": False, "reason_correct": False, "failure_type": "generation_error"}
         results.append(row)
         print(json.dumps(row, ensure_ascii=False), flush=True)
-    print(json.dumps({"note": "Marker matches are screening only; inspect answers for contradictions and reasons. No general benchmark claim.", "total": len(results), "baseline_matches": sum(r['baseline']['marker_match'] for r in results), "review_matches": sum(r['review']['marker_match'] for r in results)}, ensure_ascii=False))
+    report = {"schema_version": 2, "created_at": datetime.now(timezone.utc).isoformat(), "model": settings.llm_model, "num_ctx": settings.num_ctx, "num_predict": settings.num_predict, "temperature": 0, "status": "awaiting_adjudication", "note": "No accuracy is reported before conclusion and rationale adjudication. Review is experimental, not production deep-mode evaluation.", "cases": results}
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(f'Saved {len(results)} cases; ungraded, no accuracy claim.')
 if __name__ == '__main__':
     asyncio.run(main())
