@@ -1,11 +1,13 @@
 {
   "manifest_version": 3,
   "name": "local-agent Browser Reader",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "minimum_chrome_version": "120",
+  "background": {"service_worker":"background.js","type":"module"},
   "description": "Open an explicitly requested tab and read visible page content into a paired local workbench.",
-  "permissions": ["scripting"],
+  "permissions": ["scripting", "storage", "alarms"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "action": {"default_popup": "popup.html"},
-  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:* http://localhost:*;"}
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*;"}
 }

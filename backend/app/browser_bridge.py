@@ -1,5 +1,6 @@
-"""Optional, ephemeral browser bridge. No credentials, page content or tokens on disk."""
+"""Browser jobs are ephemeral; only paired extension origin and token hash persist."""
 
+import hashlib
 import re
 import secrets
 import time
@@ -81,19 +82,31 @@ class Snapshot(BaseModel):
 
 
 class BrowserBridge:
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, clock=time.monotonic, store=None):
         self.clock = clock
-        self.reset()
+        self.store = store
+        self.code = None
+        self.code_until = 0
+        self.attempts = 0
+        self.token_hash = None
+        self.origin = None
+        self.seen = None
+        self.jobs = {}
+        self.sockets = set()
+        saved = store.load() if store else None
+        if saved:
+            self.origin, self.token_hash = saved["origin"], saved["token_hash"]
 
     def reset(self):
         self.code = None
         self.code_until = 0
         self.attempts = 0
-        self.token = None
+        self.token_hash = None
         self.origin = None
-        self.token_until = 0
-        self.seen = 0
+        self.seen = None
         self.jobs = {}
+        if self.store:
+            self.store.clear()
 
     def pairing(self):
         self.reset()
@@ -113,19 +126,22 @@ class BrowserBridge:
         ):
             raise PermissionError("配对码无效或过期，请重新生成")
         self.code = None
-        self.token = secrets.token_urlsafe(32)
+        token = secrets.token_urlsafe(32)
+        self.token_hash = hashlib.sha256(token.encode()).hexdigest()
         self.origin = origin
-        self.token_until = self.clock() + 3600
         self.seen = self.clock()
-        return {"token": self.token, "expires_in": 3600}
+        if self.store:
+            self.store.save(origin, token)
+        return {"token": token, "persistent": True}
 
     def authorize(self, origin, authorization):
+        token = (authorization or "").removeprefix("Bearer ")
         if (
-            self.clock() >= self.token_until
-            or not self.token
+            not (authorization or "").startswith("Bearer ")
+            or not self.token_hash
             or origin != self.origin
             or not secrets.compare_digest(
-                (authorization or "").encode("utf-8"), ("Bearer " + self.token).encode("utf-8")
+                hashlib.sha256(token.encode()).hexdigest(), self.token_hash
             )
         ):
             raise PermissionError("扩展连接已失效，请重新配对")
@@ -138,16 +154,17 @@ class BrowserBridge:
             elif self.clock() >= job["expires"] and job["status"] in {
                 "queued",
                 "dispatched",
+                "awaiting_permission",
                 "awaiting_user",
             }:
                 job.update(status="expired", error="读取任务超时，请重新发起", snapshot=None)
 
     def status(self):
         self.prune()
-        paired = bool(self.token and self.clock() < self.token_until)
+        paired = bool(self.token_hash)
         return {
             "paired": paired,
-            "connected": paired and self.clock() - self.seen < 10,
+            "connected": paired and self.seen is not None and self.clock() - self.seen < 45,
             "jobs": len(self.jobs),
         }
 
@@ -156,8 +173,8 @@ class BrowserBridge:
 
     def create(self, url):
         self.prune()
-        if not self.status()["connected"]:
-            raise ValueError("请先配对并保持扩展控制页打开")
+        if not self.status()["paired"]:
+            raise ValueError("请先在扩展完成一次配对")
         if len(self.jobs) >= 20:
             raise ValueError("读取任务已达上限，请清空连接或等待内容失效")
         url = target_url(url)
@@ -184,11 +201,26 @@ class BrowserBridge:
     def next(self):
         self.prune()
         job = next((j for j in self.jobs.values() if j["status"] == "queued"), None)
-        return {"job": {"id": job["id"], "url": job["url"]} if job else None}
+        waiting = [
+            dict(id=j["id"], url=j["url"], status=j["status"])
+            for j in self.jobs.values()
+            if j["status"] in {"awaiting_permission", "awaiting_user"}
+        ]
+        return {"job": {"id": job["id"], "url": job["url"]} if job else None, "waiting": waiting}
+
+    def wait_permission(self, key):
+        job = self.get(key)
+        if job["status"] not in {"queued", "awaiting_permission"}:
+            raise ValueError("任务已执行或失效")
+        job.update(
+            status="awaiting_permission",
+            error="首次访问此站点：点击浏览器扩展图标授权后继续",
+            expires=job["retain_until"],
+        )
 
     def claim(self, key):
         job = self.get(key)
-        if job["status"] != "queued":
+        if job["status"] not in {"queued", "awaiting_permission"}:
             raise ValueError("任务已领取或失效，不能重复打开")
         job["status"] = "dispatched"
 

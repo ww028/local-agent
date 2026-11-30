@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Browser reader connection simplification
+- One-time saved pairing; MV3 service worker WebSocket/reconnect without a control page.
+- Backend retains only extension origin/token hash; raw page jobs remain ephemeral and lost work is not replayed.
+- First-site optional permissions surface via badge/workbench; simplified daily UI and tested actual background entry with Chrome mocks.
+- Real updated-Chrome lifecycle acceptance remains pending manual reload/migration; no authenticated-site content used as fixture.
+
 ### Optional browser reader (experimental)
 - Added scoped MV3 extension, explicit local pairing and ephemeral read jobs, same-profile new tabs,
   fixed isolated visible-text extraction and local-model analysis without tools or chat persistence.

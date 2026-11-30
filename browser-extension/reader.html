@@ -1,6 +1,3 @@
-<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>local-agent 浏览器读取控制页</title><link rel="stylesheet" href="reader.css"></head>
-<body><main><h1>浏览器读取控制页</h1><p>保持此页打开。仅新建指定 Tab、读取可见内容；不点击、不提交，不读取登录凭证。网页访问会联网。</p>
-<form id="pair"><label>本地工作台地址<input id="base" value="http://127.0.0.1:8000" required></label><label>一次性配对码<input id="code" autocomplete="off" maxlength="8" required></label><button>配对连接</button></form>
-<p id="state" role="status">未连接</p><p id="target"></p><button id="allow" hidden>授权此站点并打开</button><button id="retry" hidden>重读本次目标 Tab</button><button id="disconnect">断开连接</button>
-<p>首次站点需点击授权。跨来源跳转不自动读取：请在工作台对新网址发起任务。登录/验证由你在目标 Tab 操作，同来源完成后可点击重读。</p></main><script type="module" src="reader.js"></script></body></html>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>local-agent 浏览器连接</title><link rel="stylesheet" href="reader.css"></head><body><main><h1>浏览器连接</h1><p>首次配对一次即可。之后只在工作台输入网址，此页可以关闭。仅打开和读取，不点击或提交，不读取网站登录凭证。</p>
+<form id="pair"><label>本地工作台地址<input id="base" value="http://127.0.0.1:8000" required></label><label>首次配对码<input id="code" autocomplete="off" maxlength="8" required></label><button>保存并连接</button></form>
+<p id="state" role="status">检查连接…</p><p id="error" role="alert"></p><div id="connected" hidden><p>已保存设置，后台自动连接。可以关闭此页。</p><button id="settings">更换连接设置</button><button id="disconnect">撤销连接</button></div><section id="tasks"></section><p>首次站点授权和登录验证仍需你处理；扩展图标出现“!”时点击查看。不自动重放已领取任务。</p></main><script type="module" src="reader.js"></script></body></html>

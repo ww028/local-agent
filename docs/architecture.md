@@ -22,7 +22,10 @@ features. The application is not a multi-tenant service or a security sandbox.
 
 MV3 extension opens only an explicitly requested new tab in its installed browser profile.
 A local page generates a short-lived one-time pairing code; extension-origin bound bearer tokens
-permit only the browser bridge routes. Host access requires user-granted optional permission;
+permit only the browser bridge routes. One-time setup is persistent: SQLite stores extension origin
+and a token hash only; trusted extension storage keeps its own connection credential. MV3 background
+WebSocket with heartbeats/reconnect runs without a control page. Revocation invalidates credentials;
+service restart retains setup, never replays lost jobs. Host access requires user-granted optional permission;
 fixed ISOLATED extraction captures visible main-document text/labels, never cookies/storage/input
 values. Browser records expire in memory, separate from SQLite/RAG/chat. Analysis is explicit,
 bounded, local and tool-free; page data is untrusted. No click/submit/header mutation in this phase.

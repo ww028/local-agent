@@ -5,7 +5,8 @@ import {readOwnedTab,openAndRead,originPattern,extractVisible} from './reader-co
 
 test('minimal permissions with no cookie/debugger/storage bridge',()=>{
  const m=JSON.parse(readFileSync(new URL('manifest.json',import.meta.url)));
- assert.deepEqual(m.permissions,['scripting']);
+ assert.deepEqual(m.permissions,['scripting','storage','alarms']);
+ assert.equal(m.background.service_worker,'background.js');
  assert.ok(!m.host_permissions.includes('<all_urls>'));
  assert.equal(m.manifest_version,3);
  const core=readFileSync(new URL('reader-core.js',import.meta.url),'utf8');

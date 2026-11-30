@@ -196,6 +196,53 @@ def test_empty_payload_and_retry_after_auth(tmp_path):
         )
 
 
+def test_pairing_survives_service_restart_not_jobs(tmp_path):
+    with client(tmp_path) as c:
+        h = pair(c)
+        key = c.post("/api/browser/jobs", json={"url": "https://example.com"}).json()["id"]
+    with client(tmp_path) as c:
+        assert c.get("/api/browser/status").json()["paired"]
+        assert not c.get("/api/browser/status").json()["connected"]
+        assert c.get("/api/browser/bridge/next", headers=h).status_code == 200
+        assert c.get("/api/browser/jobs").json()["jobs"] == []
+        assert c.post("/api/browser/bridge/jobs/" + key + "/claim", headers=h).status_code == 404
+        saved = c.app.state.browser.store.load()
+        assert h["Authorization"].split()[1] not in str(saved)
+        c.delete("/api/browser/session")
+    with client(tmp_path) as c:
+        assert c.get("/api/browser/bridge/next", headers=h).status_code == 401
+
+
+def test_permission_wait_then_claim(tmp_path):
+    with client(tmp_path) as c:
+        h = pair(c)
+        key = c.post("/api/browser/jobs", json={"url": "https://example.com"}).json()["id"]
+        assert (
+            c.post("/api/browser/bridge/jobs/" + key + "/permission", headers=h).status_code == 200
+        )
+        next = c.get("/api/browser/bridge/next", headers=h).json()
+        assert next["job"] is None and next["waiting"][0]["status"] == "awaiting_permission"
+        assert c.post("/api/browser/bridge/jobs/" + key + "/claim", headers=h).status_code == 200
+        assert c.post("/api/browser/bridge/jobs/" + key + "/claim", headers=h).status_code == 409
+
+
+def test_websocket_auth_no_token_query_and_revoke(tmp_path):
+    with client(tmp_path) as c:
+        h = pair(c)
+        with c.websocket_connect("ws://127.0.0.1/api/browser/bridge/socket", headers={"Origin": ORIGIN}) as ws:
+            ws.send_json({"token": h["Authorization"].split()[1]})
+            assert ws.receive_json()["job"] is None
+            key = c.post("/api/browser/jobs", json={"url": "https://example.com"}).json()["id"]
+            ws.send_text("ping")
+            assert ws.receive_json()["job"]["id"] == key
+        c.delete("/api/browser/session")
+        from starlette.websockets import WebSocketDisconnect
+
+        with pytest.raises(WebSocketDisconnect):
+            with c.websocket_connect("ws://127.0.0.1/api/browser/bridge/socket", headers={"Origin": ORIGIN}):
+                pass
+
+
 def test_limits_validation():
     from pydantic import ValidationError
 

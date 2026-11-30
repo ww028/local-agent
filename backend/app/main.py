@@ -17,6 +17,7 @@ from app.jobs import JobService
 from app.knowledge import KnowledgeService
 from app.ollama_client import OllamaChatModel, OllamaEmbeddingModel
 from app.routes import browser, chats, documents, jobs, models, terminal
+from app.store.browser import BrowserPairingStore
 from app.store.chats import ChatRepository
 from app.store.db import get_connection
 from app.store.documents import DocumentRepository
@@ -34,7 +35,7 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
     async def lifespan(app: FastAPI):
         conn = get_connection(config)
         app.state.settings = config
-        app.state.browser = BrowserBridge()
+        app.state.browser = BrowserBridge(store=BrowserPairingStore(conn))
 
         async def expire_browser_data():
             while True:
@@ -61,7 +62,9 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
         finally:
             browser_cleanup.cancel()
             await asyncio.gather(browser_cleanup, return_exceptions=True)
-            app.state.browser.reset()
+            for ws in list(app.state.browser.sockets):
+                await ws.close(code=1001)
+            app.state.browser.jobs.clear()
             await app.state.terminal.stop()
             await app.state.jobs.stop()
             await app.state.knowledge.stop()

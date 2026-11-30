@@ -1,8 +1,9 @@
 """Explicit read-only browser tasks; page data never becomes a tool instruction."""
 
+import asyncio
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.browser_bridge import Snapshot
@@ -62,6 +63,8 @@ async def pairing(request: Request):
 @router.delete("/session")
 async def revoke(request: Request):
     bridge(request).reset()
+    for ws in list(bridge(request).sockets):
+        await ws.close(code=4401)
     return {"revoked": True}
 
 
@@ -87,6 +90,73 @@ async def create(body: OpenPage, request: Request):
         return bridge(request).create(body.url)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/bridge/session/revoke")
+async def bridge_revoke(request: Request):
+    require_bridge(request)
+    return await revoke(request)
+
+
+@router.post("/bridge/jobs/{key}/permission")
+async def permission(key: str, request: Request):
+    require_bridge(request)
+    job(request, key)
+    try:
+        bridge(request).wait_permission(key)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"waiting": True}
+
+
+@router.websocket("/bridge/socket")
+async def socket(ws: WebSocket):
+    # Never put the bearer in a URL/log. Authenticate the first bounded frame.
+    b = ws.app.state.browser
+    origin = ws.headers.get("origin")
+    if origin != b.origin:
+        await ws.close(code=4401)
+        return
+    if len(b.sockets) >= 2:
+        await ws.close(code=4429)
+        return
+    await ws.accept()
+    try:
+        raw = await asyncio.wait_for(ws.receive_text(), 5)
+        if len(raw) > 256:
+            raise PermissionError("invalid frame")
+        import json
+
+        auth = json.loads(raw)
+        if not isinstance(auth, dict) or not isinstance(auth.get("token"), str):
+            raise PermissionError("invalid auth")
+        authorization = "Bearer " + auth.get("token", "")
+        b.authorize(origin, authorization)
+        b.sockets.add(ws)
+        while True:
+            b.authorize(origin, authorization)
+            await ws.send_json(b.next())
+            try:
+                msg = await asyncio.wait_for(ws.receive_text(), 2)
+                if len(msg) > 64:
+                    break
+            except TimeoutError:
+                pass
+    except (
+        PermissionError,
+        ValueError,
+        TypeError,
+        WebSocketDisconnect,
+        RuntimeError,
+        TimeoutError,
+    ):
+        pass
+    finally:
+        b.sockets.discard(ws)
+        try:
+            await ws.close(code=4401)
+        except RuntimeError:
+            pass
 
 
 @router.get("/bridge/next")
