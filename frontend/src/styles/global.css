@@ -1,3 +1,4 @@
+.browser-reader{height:100%;overflow:auto;padding:22px;max-width:1100px;margin:auto}.browser-reader h1{font-size:22px}.browser-reader p,.browser-reader li{line-height:1.65;overflow-wrap:anywhere}.browser-connect,.browser-result{border:1px solid #e3e7ee;border-radius:12px;padding:18px;margin:18px 0;background:#fff}.browser-reader form{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.browser-reader input{flex:1;min-width:180px;padding:11px;border:1px solid #d7deea;border-radius:8px;font:inherit}.browser-text{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 inherit;max-height:450px;overflow:auto;background:#f7f8fa;padding:12px;border-radius:8px}.browser-notice{color:#647086;font-size:13px}.browser-reader details{margin:12px 0}.browser-reader summary{cursor:pointer}
 :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172033; background: #f4f6fa; }
 * { box-sizing: border-box; }
 body { margin: 0; }

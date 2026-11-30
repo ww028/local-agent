@@ -38,6 +38,9 @@ jobs:
       - name: Test SSE client
         working-directory: frontend
         run: npm test
+      - name: Test browser extension logic (no browser/profile required)
+        working-directory: browser-extension
+        run: npm test
       - name: Build
         working-directory: frontend
         run: npm run build

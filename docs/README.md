@@ -20,6 +20,7 @@ local-agent 是单人单机、本地优先的 RAG + Agent 工作台。项目希�
 
 - [总方案](product-plan.md)、[知识库](knowledge-design.md)、[Agent](agent-design.md)。
 - [工作台](workbench-design.md)、[内容渲染](rendering-design.md)。
+- [浏览器读取实现与验收](browser-reader-implementation.md)、[扩展安装](../browser-extension/README.md)。
 - [后台任务](background-jobs-design.md)。
 - [早期固定目录终端](ai-terminal-design.md)、[生成式终端](generative-terminal-design.md)、[会话终端](terminal-console-design.md)。
 - [安装](setup.md)、[本地运行](local-runtime-design.md)、[模型](models.md)。

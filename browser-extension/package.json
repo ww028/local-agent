@@ -1,0 +1,1 @@
+{"type":"module","scripts":{"test":"node --test reader-core.test.js"},"private":true}

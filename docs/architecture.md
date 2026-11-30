@@ -18,6 +18,17 @@ features. The application is not a multi-tenant service or a security sandbox.
 - `jobs.py`: lifespan-owned worker, model-lock scheduling and task lifecycle.
 - `store/`: SQLite business records and rebuildable LanceDB vector index.
 
+## Optional browser reader
+
+MV3 extension opens only an explicitly requested new tab in its installed browser profile.
+A local page generates a short-lived one-time pairing code; extension-origin bound bearer tokens
+permit only the browser bridge routes. Host access requires user-granted optional permission;
+fixed ISOLATED extraction captures visible main-document text/labels, never cookies/storage/input
+values. Browser records expire in memory, separate from SQLite/RAG/chat. Analysis is explicit,
+bounded, local and tool-free; page data is untrusted. No click/submit/header mutation in this phase.
+See [implementation and acceptance](browser-reader-implementation.md); actual logged-in extension
+navigation is not certified until user installs and validates it.
+
 ## RAG data flow
 
 1. UTF-8 Markdown/TXT upload → local random-ID file and SQLite document record.

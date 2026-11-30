@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "local-agent Browser Reader",
+  "version": "0.1.0",
+  "description": "Open an explicitly requested tab and read visible page content into a paired local workbench.",
+  "permissions": ["scripting"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "action": {"default_popup": "popup.html"},
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:* http://localhost:*;"}
+}

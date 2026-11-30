@@ -11,11 +11,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.agent.executor import Executor
 from app.agent.toolbox import Tools
+from app.browser_bridge import EXTENSION_ORIGIN, BrowserBridge
 from app.config import Settings, get_settings
 from app.jobs import JobService
 from app.knowledge import KnowledgeService
 from app.ollama_client import OllamaChatModel, OllamaEmbeddingModel
-from app.routes import chats, documents, jobs, models, terminal
+from app.routes import browser, chats, documents, jobs, models, terminal
 from app.store.chats import ChatRepository
 from app.store.db import get_connection
 from app.store.documents import DocumentRepository
@@ -33,6 +34,14 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
     async def lifespan(app: FastAPI):
         conn = get_connection(config)
         app.state.settings = config
+        app.state.browser = BrowserBridge()
+
+        async def expire_browser_data():
+            while True:
+                await asyncio.sleep(5)
+                app.state.browser.prune()
+
+        browser_cleanup = asyncio.create_task(expire_browser_data())
         app.state.chat_repo = ChatRepository(conn)
         app.state.chat_model = chat_model or OllamaChatModel(config)
         app.state.chat_lock = asyncio.Lock()
@@ -50,6 +59,9 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
         try:
             yield
         finally:
+            browser_cleanup.cancel()
+            await asyncio.gather(browser_cleanup, return_exceptions=True)
+            app.state.browser.reset()
             await app.state.terminal.stop()
             await app.state.jobs.stop()
             await app.state.knowledge.stop()
@@ -71,7 +83,30 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
             f"http://localhost:{config.backend_port}",
             f"http://127.0.0.1:{config.backend_port}",
         }
-        if origin and origin not in allowed:
+        extension = bool(EXTENSION_ORIGIN.fullmatch(origin or ""))
+        if (
+            request.url.path.startswith("/api/browser/")
+            and request.method in {"POST", "DELETE"}
+            and not extension
+            and origin not in allowed
+        ):
+            from fastapi.responses import JSONResponse
+
+            return JSONResponse({"detail": "浏览器操作必须从本地工作台发起"}, status_code=403)
+        bridge_path = request.url.path.startswith("/api/browser/bridge/")
+        if request.method == "OPTIONS" and extension and bridge_path:
+            from fastapi.responses import Response
+
+            return Response(
+                status_code=204,
+                headers={
+                    "Access-Control-Allow-Origin": origin,
+                    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+                    "Vary": "Origin",
+                },
+            )
+        if origin and origin not in allowed and not (extension and bridge_path):
             from fastapi.responses import JSONResponse
 
             return JSONResponse({"detail": "Cross-origin requests are blocked."}, status_code=403)
@@ -81,12 +116,18 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
             "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
+        if extension and bridge_path:
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Vary"] = "Origin"
+        if request.url.path.startswith("/api/browser/"):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     app.include_router(models.router)
     app.include_router(chats.router)
     app.include_router(documents.router)
     app.include_router(jobs.router)
+    app.include_router(browser.router)
     app.include_router(terminal.router)
 
     @app.get("/api/runs")
@@ -115,7 +156,7 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
 
         @app.get("/{route:path}", include_in_schema=False)
         async def web(route: str):
-            if route not in {"", "documents", "runs", "jobs", "terminal"}:
+            if route not in {"", "documents", "runs", "jobs", "terminal", "browser"}:
                 raise HTTPException(404, "Not found")
             return FileResponse(dist / "index.html")
 

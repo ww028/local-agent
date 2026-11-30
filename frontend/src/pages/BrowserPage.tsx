@@ -1,0 +1,23 @@
+import {useEffect,useState} from 'react';
+import ReactMarkdown from 'react-markdown';
+import {responseError} from '../api/client';
+
+type Element={role:string;name:string;href?:string|null};
+type Job={id:string;status:string;source:string;error?:string|null;analysis?:string|null;snapshot?:{title:string;url:string;text:string;captured_at:string;truncated:boolean;elements:Element[];limitations:string[]}|null};
+const LABEL:Record<string,string>={queued:'等待读取／站点授权',dispatched:'页面读取中',awaiting_user:'需人工处理',completed:'读取完成',failed:'读取失败',expired:'读取超时'};
+async function api(path:string,method='GET',body?:unknown){const res=await fetch('/api/browser/'+path,{method,headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});if(!res.ok)throw new Error(await responseError(res));return res.json();}
+export default function BrowserPage(){
+ const [connection,setConnection]=useState({paired:false,connected:false});const [jobs,setJobs]=useState<Job[]>([]);const [url,setUrl]=useState('');const [code,setCode]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [analyzing,setAnalyzing]=useState<string|null>(null);const [refresh,setRefresh]=useState(0);
+ useEffect(()=>{let live=true;let inflight=false;const poll=async()=>{if(inflight)return;inflight=true;try{const [s,j]=await Promise.all([api('status'),api('jobs')]);if(live){setConnection(s);setJobs(j.jobs);}}catch(e){if(live)setError(e instanceof Error?e.message:'服务不可用');}finally{inflight=false;}};poll();const timer=setInterval(poll,2000);return()=>{live=false;clearInterval(timer);};},[refresh]);
+ const pair=async()=>{setBusy(true);setError('');try{const res=await api('pairing','POST');setCode(res.code);setRefresh(v=>v+1);}catch(e){setError(e instanceof Error?e.message:'配对失败');}finally{setBusy(false);}};
+ const revoke=async()=>{setBusy(true);try{await api('session','DELETE');setCode('');setJobs([]);setRefresh(v=>v+1);}catch(e){setError(e instanceof Error?e.message:'撤销失败');}finally{setBusy(false);}};
+ const open=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{await api('jobs','POST',{url:url.trim()});setRefresh(v=>v+1);}catch(e){setError(e instanceof Error?e.message:'读取失败');}finally{setBusy(false);}};
+ const analyze=async(id:string)=>{setAnalyzing(id);setError('');try{const res=await api('jobs/'+id+'/analyze','POST');if(res.input_truncated)setError('页面正文超出模型预算，分析仅使用截断内容。');setRefresh(v=>v+1);}catch(e){setError(e instanceof Error?e.message:'分析失败');}finally{setAnalyzing(null);}};
+ return <section className="browser-reader"><header><h1>浏览器读取 · 实验</h1><p>在已安装扩展的浏览器中新开 Tab，复用该配置的登录状态；只读取，不点击、不提交、不加请求头。</p></header>
+ <section className="browser-connect"><h2>连接你的浏览器</h2><p>状态：{connection.connected?'扩展已连接':connection.paired?'已配对，控制页未响应':'未配对'}</p><ol><li>在 Chrome 的扩展管理页开启开发者模式，加载本项目 browser-extension 目录。</li><li>点击扩展图标 → 打开读取控制页，保持该页打开。</li><li>生成配对码后，在扩展控制页填入工作台地址与配对码。</li></ol><p>工作台地址：{window.location.origin}</p><button onClick={pair} disabled={busy}>生成配对码（撤销旧连接）</button> <button onClick={revoke} disabled={busy}>撤销连接并清空内容</button>{code&&!connection.paired&&<p>配对码：<strong>{code}</strong>（5分钟有效，使用一次）</p>}</section>
+ <form onSubmit={open}><label htmlFor="browser-url">指定网址</label><input id="browser-url" type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://example.com/" required/><button disabled={busy||!connection.connected||!url.trim()}>新增 Tab 并读取</button></form>
+ {error&&<p role="alert" className="error">{error}</p>}<p className="browser-notice">仅采集已渲染主文档；表单值、Cookie及浏览器存储不读取。内容仅临时保存在本机内存约10分钟，手动点击本地分析才交给本地模型。可见正文仍可能含私人信息，请只使用你授权且适合读取的页面。访问互联网网页会联网。跨来源跳转需对新网址重新发起。</p>
+ {jobs.length===0&&<p>尚无读取记录。扩展未安装时不能替代你的浏览器打开页面。</p>}
+ {jobs.map(j=><article className="browser-result" key={j.id}><h2>{j.snapshot?.title||'页面读取'}</h2><p>{LABEL[j.status]||j.status} · {j.source}</p>{j.error&&<p role="alert">{j.error}</p>}{j.snapshot&&<><p>读取于 {j.snapshot.captured_at} {j.snapshot.truncated?'· 正文已截断':''}</p><ul>{j.snapshot.limitations.map((l,i)=><li key={i}>{l}</li>)}</ul><details open><summary>页面正文（不可信资料）</summary><pre className="browser-text">{j.snapshot.text}</pre></details><details><summary>可见控件／链接（{j.snapshot.elements.length}）</summary><ul>{j.snapshot.elements.map((el,i)=><li key={i}>{el.role} · {el.name} {el.href&&<span> · {el.href}</span>}</li>)}</ul></details><button onClick={()=>analyze(j.id)} disabled={!!analyzing}>{analyzing===j.id?'本地分析中…':'本地分析此页面'}</button>{j.analysis&&<><h3>AI 分析（不是自测通过结论）</h3><ReactMarkdown skipHtml components={{img:()=>null,a:({children})=><span>{children}</span>}}>{j.analysis}</ReactMarkdown></>}</>}</article>)}
+ </section>;
+}

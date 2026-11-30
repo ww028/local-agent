@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Optional browser reader (experimental)
+- Added scoped MV3 extension, explicit local pairing and ephemeral read jobs, same-profile new tabs,
+  fixed isolated visible-text extraction and local-model analysis without tools or chat persistence.
+- Added expiry/revocation, origin-bound bridge authorization and separate dynamic host permission;
+  no cookie/storage capture, page clicks/submits, network headers or arbitrary model JavaScript.
+- API, synthetic-DOM/Chrome mocks and workbench UI validated; real extension installation and
+  authenticated same-profile navigation remain a manual acceptance gate.
+
 ### Quality closure
 - Added canonical terminal result contract separating planning, command execution and target verification;
   persisted verification outcome, conservatively adapted legacy records, separated model interpretation.
