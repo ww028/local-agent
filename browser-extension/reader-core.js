@@ -30,7 +30,7 @@ export async function extractVisible(expectedOrigin) {
   }
   // Recheck after asynchronous rendering; never return an authentication dialog body.
   if(authBlocked())return {blocked:'auth',url:safeUrl(location.href)};
-  const elements=Array.from(document.querySelectorAll('a[href],button,[role="button"],label,h1,h2,h3')).filter(visible).slice(0,100).map(el=>({role:el.getAttribute('role')||(el.tagName==='A'?'link':el.tagName.toLowerCase()),name:sensitive((el.getAttribute('aria-label')||el.innerText||'').trim().slice(0,200)),href:el.tagName==='A'?safeUrl(el.getAttribute('href')):null}));
+  const elements=Array.from(document.querySelectorAll('a[href],button,[role="button"],label,h1,h2,h3')).filter(visible).slice(0,100).map(el=>({role:el.getAttribute('role')||(el.tagName==='A'?'link':el.tagName.toLowerCase()),name:sensitive((el.getAttribute('aria-label')||(el.tagName==='LABEL'?Array.from(el.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join(' '):el.innerText)||'').trim().slice(0,200)),href:el.tagName==='A'?safeUrl(el.getAttribute('href')):null}));
   return {title:sensitive(document.title).slice(0,300),url:safeUrl(location.href),...sample,elements,captured_at:new Date().toISOString(),limitations:['仅主文档已渲染的可见文本，不含输入值、iframe、Shadow DOM、画布及未加载内容','自动脱敏有限，请勿读取不适合交给本地模型的内容',...(stable<2?['动态内容尚未稳定']:[])]};
 }
 
