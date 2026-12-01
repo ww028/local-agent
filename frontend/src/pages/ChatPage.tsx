@@ -1,12 +1,20 @@
 import SidebarContent from "../components/SidebarContent";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deleteChat, getChat, getModels, listChats, renameChat } from "../api/client";
+import { deleteChat, getChat, getModels, listChats, memoryApi, renameChat } from "../api/client";
 import { streamChat } from "../api/sse";
 import { discardRejectedTurn } from '../api/chatRecovery';
-import type { Conversation, ModelList, SavedMessage } from "../api/types";
+import type { Conversation, MemoryProject, ModelList, SavedMessage } from "../api/types";
+import { useSelectedProject } from "../store/selectedProject";
 import MessageBubble from "../components/MessageBubble";
 
 export default function ChatPage() {
+  const project = useSelectedProject();
+  const [projects, setProjects] = useState<MemoryProject[]>([]);
+  useEffect(() => {
+    let alive = true;
+    if (project) void memoryApi("projects").then(r => { if (alive) setProjects(r.projects); }).catch(() => {});
+    return () => { alive = false; };
+  }, [project]);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<SavedMessage[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -94,7 +102,7 @@ export default function ChatPage() {
     const update = (fn: (message: SavedMessage) => SavedMessage) =>
       setMessages(previous => previous.map(m => m.id === assistantId ? fn(m) : m));
     try {
-      await streamChat({ message: text, model, conversation_id: key, use_knowledge_base: mode==="knowledge", mode, temperature, reasoning: reasoning && mode!=="agent" }, event => {
+      await streamChat({ message: text, model, conversation_id: key, ...(!key && project ? {project_id: project} : {}), use_knowledge_base: mode==="knowledge", mode, temperature, reasoning: reasoning && mode!=="agent" }, event => {
         if (event.type === "meta" && event.conversation_id) {
           accepted = true;
           key = event.conversation_id; setActive(key);
@@ -149,7 +157,7 @@ export default function ChatPage() {
     <section className="chat">
       <header className="work-header">
         <button aria-label="新开对话" disabled={busy} onClick={()=>{setActive(null);setMessages([]);setError("");}}>✎</button>
-        <div><strong>{conversations.find(c=>c.conversation_id===active)?.title || "新对话"}</strong><small>AI 生成可能有误，请核实</small></div>
+        <div><strong>{conversations.find(c=>c.conversation_id===active)?.title || "新对话"}</strong><small>{!active && `项目：${project ? projects.find(p=>p.project_id===project)?.name || project : "无项目"} · `}AI 生成可能有误，请核实</small></div>
         <details className="work-settings"><summary aria-label="对话设置">···</summary><div className="settings-popover">      <div className="chat-toolbar">
         <label>本地模型 <select aria-label="本地模型" value={model} disabled={busy} onChange={e => setModel(e.target.value)}>
           {!model && <option value="">暂无可用模型</option>}

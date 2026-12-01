@@ -1,3 +1,5 @@
+export interface MemoryItem {memory_id:string;scope:string;project_id?:string|null;kind:string;topic:string;content:string;status:string;revision:number;source_conversation?:string|null;source_message?:number|null;quote?:string;available?:boolean;expires_at?:string|null;}
+export interface MemoryProject {project_id:string;name:string;}
 export interface Citation {
   document_id: string;
   document_title: string;
@@ -11,6 +13,8 @@ export interface StreamEvent {
   event?: { seq: number; kind: string; data: Record<string,unknown> };
   conversation_id?: string;
   message_id?: number;
+  memory_ids?:string[];
+  memory_bytes?:number;
   model?: string;
   content?: string | null;
   citations?: Citation[] | null;
@@ -24,6 +28,7 @@ export interface ModelList {
   error?: string;
 }
 export interface Conversation {
+  project_id?:string|null;
   conversation_id: string;
   title: string;
   updated_at: string;
@@ -36,6 +41,9 @@ export interface SavedMessage {
   model?: string;
   error?: string;
   citations?: Citation[];
+  memory_ids?:string[];
+  memory_refs?:MemoryItem[];
+  memory_bytes?:number;
   run_id?: string;
 }
 export interface DocumentMeta {

@@ -78,8 +78,11 @@ export async function getChat(id: string): Promise<{ conversation: Conversation;
 export async function renameChat(id: string,title: string): Promise<void> {
   await parseJson(await fetch(`/api/chats/${encodeURIComponent(id)}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({title})}));
 }
-export async function deleteChat(id: string): Promise<void> {
-  await parseJson(await fetch(`/api/chats/${encodeURIComponent(id)}`, { method: "DELETE" }));
+export async function memoryApi(path:string,method='GET',body?:unknown) {
+  return parseJson<any>(await fetch('/api/memory/'+path,{method,headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}));
+}
+export async function deleteChat(id: string,deleteMemories=false): Promise<void> {
+  await parseJson(await fetch(`/api/chats/${encodeURIComponent(id)}${deleteMemories?'?delete_memories=true':''}`, { method: "DELETE" }));
 }
 export async function listDocuments(): Promise<{ documents: DocumentMeta[] }> {
   return parseJson(await fetch("/api/documents"));

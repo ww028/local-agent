@@ -13,6 +13,7 @@ from app.answer_review import exact_answer
 from app.chat_context import compose_chat, cost
 from app.ollama_client import ModelError
 from app.schemas import ChatRequest, ChatStreamEvent
+from app.store.memories import memory_context
 
 router = APIRouter(prefix="/api/chats", tags=["chats"])
 log = logging.getLogger(__name__)
@@ -29,7 +30,13 @@ async def get_chat(key: str, request: Request) -> dict:
     conversation = repo.get(key)
     if not conversation:
         raise HTTPException(404, "Conversation not found.")
-    return {"conversation": conversation, "messages": repo.messages(key)}
+    conversation["project_id"] = request.app.state.memories.conversation_project(key)
+    messages = repo.messages(key)
+    for message in messages:
+        message["memory_refs"] = request.app.state.memories.references(
+            message.get("memory_ids", [])
+        )
+    return {"conversation": conversation, "messages": messages}
 
 
 @router.get("/{key}/context")
@@ -39,17 +46,38 @@ async def chat_context_usage(key: str, request: Request, reasoning: bool = False
         raise HTTPException(404, "Conversation not found")
     history = state.chat_repo.history(key)
     output = min(4096, state.settings.num_ctx // 2) if reasoning else state.settings.num_predict
-    items = compose_chat("", history, state.settings, output_budget=output, reasoning=reasoning)
+    latest = state.chat_repo.messages(key)
+    memory_ids = latest[-1].get("memory_ids", []) if latest else []
+    retained = []
+    for memory in state.memories.references(memory_ids):
+        if memory.get("available"):
+            retained.append(memory)
+    items = compose_chat(
+        "",
+        history,
+        state.settings,
+        output_budget=output,
+        reasoning=reasoning,
+        memory=memory_context(retained),
+    )
     used = sum(cost(m.content) for m in items)
     budget = state.settings.num_ctx - output - 512
-    return {"used": used, "budget": budget, "remaining": max(0, budget-used),
-            "output_reserved": output, "unit": "UTF-8 bytes (conservative token estimate)",
-            "included_turns": (len(items)-2)//2, "total_turns": len(history)//2,
-            "trimmed": len(items)-2 < len(history)}
+    return {
+        "used": used,
+        "budget": budget,
+        "remaining": max(0, budget - used),
+        "output_reserved": output,
+        "unit": "UTF-8 bytes (conservative token estimate)",
+        "included_turns": (len(items) - 2) // 2,
+        "total_turns": len(history) // 2,
+        "memory_bytes": len(memory_context(retained).encode()),
+        "last_input_memory_bytes": latest[-1].get("memory_bytes", 0) if latest else 0,
+        "trimmed": len(items) - 2 < len(history),
+    }
 
 
 @router.delete("/{key}")
-async def delete_chat(key: str, request: Request) -> dict:
+async def delete_chat(key: str, request: Request, delete_memories: bool = False) -> dict:
     state = request.app.state
     if state.active_conversation == key:
         raise HTTPException(409, "Stop generation before deleting this conversation.")
@@ -61,7 +89,12 @@ async def delete_chat(key: str, request: Request) -> dict:
         raise HTTPException(
             409, "This conversation belongs to a persisted task and cannot be deleted here"
         )
-    state.chat_repo.delete(key)
+    source_ids = state.memories.source_ids(key)
+    if source_ids and not delete_memories:
+        raise HTTPException(409, f"此会话关联{len(source_ids)}条记忆，需确认同时删除关联记忆")
+    with state.chat_repo._conn:
+        state.memories.delete_source_versions(source_ids)
+        state.chat_repo.delete(key)
     return {"deleted": key}
 
 
@@ -96,10 +129,22 @@ async def stream_chat(request: Request, body: ChatRequest) -> StreamingResponse:
         key = body.conversation_id
         if key and not repo.get(key):
             raise HTTPException(404, "Conversation not found.")
+        project = state.memories.conversation_project(key) if key else body.project_id
+        if key and body.project_id and body.project_id != project:
+            raise HTTPException(409, "已有会话不能悄然切换项目，请新开对话")
+        if project:
+            try:
+                state.memories.require_project(project)
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from exc
         model = body.model or state.settings.llm_model
         if body.reasoning and body.mode == "agent":
-            raise HTTPException(422, "深度思考暂支持自由对话与知识库问答，Agent 模式请使用快速模式。")
-        output_budget = min(4096, state.settings.num_ctx // 2) if body.reasoning else state.settings.num_predict
+            raise HTTPException(
+                422, "深度思考暂支持自由对话与知识库问答，Agent 模式请使用快速模式。"
+            )
+        output_budget = (
+            min(4096, state.settings.num_ctx // 2) if body.reasoning else state.settings.num_predict
+        )
         citations = []
         grounded = text
         if body.use_knowledge_base or body.mode == "knowledge":
@@ -112,9 +157,7 @@ async def stream_chat(request: Request, body: ChatRequest) -> StreamingResponse:
             candidate_chunks = chunks
             chunks = []
             evidence_bytes = 0
-            budget = max(
-                0, state.settings.num_ctx - output_budget - 1800 - len(text.encode())
-            )
+            budget = max(0, state.settings.num_ctx - output_budget - 1800 - len(text.encode()))
             for chunk in candidate_chunks:
                 required = len(chunk["text"].encode()) + len(chunk["document_title"].encode()) + 128
                 if evidence_bytes + required > budget:
@@ -146,16 +189,47 @@ async def stream_chat(request: Request, body: ChatRequest) -> StreamingResponse:
                 + "\nQuestion: "
                 + text
             )
+        memories = []
+        if body.use_memory and body.mode != "agent":
+            # Current question/evidence take precedence; drop whole memories if space is tight.
+            headroom = max(
+                0,
+                state.settings.num_ctx
+                - output_budget
+                - 512
+                - cost(grounded)
+                - cost(compose_chat("", [], state.settings, reasoning=body.reasoning)[0].content)
+                - 250,
+            )
+            memories = state.memories.recall(
+                text, project, body.exclude_memory_ids, min(1200, headroom)
+            )
         try:
-            messages = compose_chat(grounded, repo.history(key) if key else [], state.settings, output_budget=output_budget, reasoning=body.reasoning)
+            messages = compose_chat(
+                grounded,
+                repo.history(key) if key else [],
+                state.settings,
+                output_budget=output_budget,
+                reasoning=body.reasoning,
+                memory=memory_context(memories),
+            )
         except ValueError as exc:
             raise HTTPException(413, str(exc)) from exc
         try:
             await state.chat_model.validate_model(model)
         except ModelError as exc:
             raise HTTPException(503, str(exc)) from exc
-        key = key or repo.create_conversation(text[:60])
+        if not key:
+            key = repo.create_conversation(text[:60])
+            state.memories.bind(key, project)
         message_id = repo.start_turn(key, text, model)
+        memory_ids = [m["memory_id"] for m in memories]
+        memory_bytes = len(memory_context(memories).encode())
+        with repo._conn:
+            repo._conn.execute(
+                "UPDATE messages SET memory_ids=?,memory_bytes=? WHERE id=?",
+                (json.dumps(memory_ids), memory_bytes, message_id),
+            )
         if citations:
             with repo._conn:
                 repo._conn.execute(
@@ -177,7 +251,13 @@ async def stream_chat(request: Request, body: ChatRequest) -> StreamingResponse:
         status = "interrupted"
         error = None
         try:
-            yield event("meta", message_id=message_id, model=model)
+            yield event(
+                "meta",
+                message_id=message_id,
+                model=model,
+                memory_ids=memory_ids,
+                memory_bytes=memory_bytes,
+            )
             if citations:
                 yield event("citation", citations=citations)
             if run_id:
@@ -189,14 +269,31 @@ async def stream_chat(request: Request, body: ChatRequest) -> StreamingResponse:
                             pieces.append(item["content"])
                         yield event(item.pop("type"), **item)
             else:
-                exact = exact_answer(text) if body.reasoning and body.mode == "chat" and not body.use_knowledge_base else None
+                exact = (
+                    exact_answer(text)
+                    if body.reasoning and body.mode == "chat" and not body.use_knowledge_base
+                    else None
+                )
+
                 async def answer_stream():
                     if exact is not None:
                         yield exact
                     else:
-                        async with aclosing(state.chat_model.achat(messages, model=model, temperature=body.temperature, **({"reasoning": True, "num_predict": output_budget} if body.reasoning else {}))) as source:
+                        async with aclosing(
+                            state.chat_model.achat(
+                                messages,
+                                model=model,
+                                temperature=body.temperature,
+                                **(
+                                    {"reasoning": True, "num_predict": output_budget}
+                                    if body.reasoning
+                                    else {}
+                                ),
+                            )
+                        ) as source:
                             async for token in source:
                                 yield token
+
                 async with aclosing(answer_stream()) as stream:
                     async for token in stream:
                         if await request.is_disconnected():

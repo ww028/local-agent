@@ -16,12 +16,13 @@ from app.config import Settings, get_settings
 from app.jobs import JobService
 from app.knowledge import KnowledgeService
 from app.ollama_client import OllamaChatModel, OllamaEmbeddingModel
-from app.routes import browser, chats, documents, jobs, models, terminal
+from app.routes import browser, chats, documents, jobs, memory, models, terminal
 from app.store.browser import BrowserPairingStore
 from app.store.chats import ChatRepository
 from app.store.db import get_connection
 from app.store.documents import DocumentRepository
 from app.store.jobs import JobRepository
+from app.store.memories import MemoryRepository
 from app.store.runs import RunRepository
 from app.store.terminal import TerminalRepository
 from app.store.vector_store import LanceDBStore
@@ -43,6 +44,7 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
                 app.state.browser.prune()
 
         browser_cleanup = asyncio.create_task(expire_browser_data())
+        app.state.memories = MemoryRepository(conn)
         app.state.chat_repo = ChatRepository(conn)
         app.state.chat_model = chat_model or OllamaChatModel(config)
         app.state.chat_lock = asyncio.Lock()
@@ -130,6 +132,7 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
     app.include_router(chats.router)
     app.include_router(documents.router)
     app.include_router(jobs.router)
+    app.include_router(memory.router)
     app.include_router(browser.router)
     app.include_router(terminal.router)
 
@@ -159,7 +162,7 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
 
         @app.get("/{route:path}", include_in_schema=False)
         async def web(route: str):
-            if route not in {"", "documents", "runs", "jobs", "terminal", "browser"}:
+            if route not in {"", "documents", "runs", "jobs", "terminal", "browser", "memory"}:
                 raise HTTPException(404, "Not found")
             return FileResponse(dist / "index.html")
 

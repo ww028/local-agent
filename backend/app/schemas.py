@@ -47,6 +47,9 @@ class DocumentMeta(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=20000)
     conversation_id: str | None = None
+    project_id: str | None = Field(default=None,max_length=64)
+    use_memory: bool = True
+    exclude_memory_ids: list[str] = Field(default_factory=list,max_length=100)
     reasoning: bool = False
     use_knowledge_base: bool = False
     mode: Literal["chat", "knowledge", "agent"] = "chat"
@@ -61,6 +64,8 @@ class ChatStreamEvent(BaseModel):
     event: dict | None = None
     conversation_id: str | None = None
     message_id: int | None = None
+    memory_ids: list[str] | None = None
+    memory_bytes: int | None = None
     model: str | None = None
     content: str | None = None
     citations: list[Citation] | None = None

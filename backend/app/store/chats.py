@@ -42,7 +42,7 @@ class ChatRepository:
 
     def messages(self, key: str) -> list[dict]:
         return [
-            {**dict(row), "citations": json.loads(row["citations"] or "[]")}
+            {**dict(row), "memory_ids":json.loads(row['memory_ids'] or '[]'), "citations": json.loads(row["citations"] or "[]")}
             for row in self._conn.execute(
                 "SELECT * FROM messages WHERE conversation_id = ? ORDER BY id", (key,)
             )
