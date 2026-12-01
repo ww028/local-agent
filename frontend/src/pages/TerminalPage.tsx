@@ -4,6 +4,7 @@ import type { KeyboardEvent } from "react";
 import { cancelTerminal, confirmTerminal, deleteTerminalConversation, getModels, listTerminalConversations, newTerminalConversation, proposeTerminal, renameTerminalConversation, terminalCapabilities, terminalConversation, terminalTranscript } from "../api/client";
 import type { TerminalTask, TerminalApproval, TerminalConversation, TerminalConversationSummary } from "../api/types";
 import TerminalEntry from "../components/TerminalEntry";
+import { latestRequest } from "../api/latestRequest";
 
 const ACTIVE=['planning','queued','running','cancelling'];
 const YES=['y','yes','是','执行','确认','run'];
@@ -22,23 +23,34 @@ export default function TerminalPage(){
   const [menu,setMenu]=useState<{id:string;x:number;y:number}|null>(null);
   const bodyRef=useRef<HTMLDivElement>(null);const inputRef=useRef<HTMLInputElement>(null);
   const stickyRef=useRef(true);
+  const selected=useRef('');
+  const requests=useRef(latestRequest());
+  const select=useCallback((id:string)=>{
+    requests.current.invalidate();
+    selected.current=id;
+    setConversationId(id);setTasks([]);setConv(null);setInstruction('');
+  },[]);
   const scroll=useCallback((force=false)=>{const el=bodyRef.current;if(el&&(force||stickyRef.current))el.scrollTop=el.scrollHeight;},[]);
   const load=useCallback(async()=>{
+    if(selected.current!==conversationId)return;
+    const ticket=requests.current.begin();
     try{
-      const list=await listTerminalConversations();setChats(list.conversations);
+      const list=await listTerminalConversations();
+      if(!requests.current.current(ticket))return;
+      setChats(list.conversations);
       if(!conversationId){
-        if(list.conversations.length)setConversationId(list.conversations[0].conversation_id);
+        if(list.conversations.length)select(list.conversations[0].conversation_id);
         else {setTasks([]);setConv(null);}
         return;
       }
-      const data=await terminalTranscript(30,conversationId);setTasks(data.tasks);
-      const info=await terminalConversation(conversationId);
-      setConv(info);setNotice('');
+      const [data,info]=await Promise.all([terminalTranscript(30,conversationId),terminalConversation(conversationId)]);
+      if(!requests.current.current(ticket)||info.conversation_id!==conversationId)return;
+      setTasks(data.tasks.filter(task=>task.conversation_id===conversationId));setConv(info);setNotice('');
       requestAnimationFrame(()=>scroll());}
-    catch(e){setNotice(e instanceof Error?e.message:'终端记录读取失败');}
-  },[conversationId]);
+    catch(e){if(requests.current.current(ticket))setNotice(e instanceof Error?e.message:'终端记录读取失败');}
+  },[conversationId,select]);
   const anyActive=tasks.some(t=>ACTIVE.includes(t.status));
-  useEffect(()=>{void load();},[load]);
+  useEffect(()=>{void load();return ()=>requests.current.invalidate();},[load]);
   // Follow the newest content whenever it arrives, unless the user scrolled up.
   // Timers + ResizeObserver are used because requestAnimationFrame pauses in background tabs.
   useEffect(()=>{
@@ -52,14 +64,16 @@ export default function TerminalPage(){
   },[tasks,scroll]);
   useEffect(()=>{
     if(!anyActive)return;
-    const timer=setInterval(()=>void load(),1500);
-    return()=>clearInterval(timer);
+    let stopped=false;
+    const poll=async()=>{await load();if(!stopped)timer=window.setTimeout(poll,1500);};
+    let timer=window.setTimeout(poll,1500);
+    return()=>{stopped=true;clearTimeout(timer);};
   },[anyActive,load]);
   useEffect(()=>{void Promise.all([getModels(),terminalCapabilities()]).then(([m,c])=>{setModels(m.available.map(x=>x.name));setModel(m.available.some(x=>x.name===m.llm)?m.llm:m.available[0]?.name||'');setCaps(c);}).catch(e=>setNotice(e.message));},[]);
 
   const startNew=async()=>{
     setBusy(true);
-    try{const info=await newTerminalConversation();setConversationId(info.conversation_id);setConv(info);setTasks([]);
+    try{const info=await newTerminalConversation();select(info.conversation_id);setConv(info);
       setChats((await listTerminalConversations()).conversations);setNotice('');scroll(true);}
     catch(e){setNotice(e instanceof Error?e.message:'新开对话失败');}
     finally{setBusy(false);inputRef.current?.focus();}
@@ -73,7 +87,7 @@ export default function TerminalPage(){
   },[menu]);
   const switchTo=async(id:string)=>{
     if(id===conversationId||busy)return;
-    setConversationId(id);setTasks([]);setNotice('');stickyRef.current=true;
+    select(id);setNotice('');stickyRef.current=true;
   };
   const refreshChats=async()=>{
     setChats((await listTerminalConversations()).conversations);
@@ -93,25 +107,29 @@ export default function TerminalPage(){
       setChats(remaining);setNotice('');
       if(id===conversationId){
         setTasks([]);setConv(null);setInstruction('');setHistory([]);setHistoryIndex(-1);
-        setConversationId(remaining[0]?.conversation_id||'');
+        select(remaining[0]?.conversation_id||'');
       }
     }
     catch(e){setNotice(e instanceof Error?e.message:'删除失败');}
   };
-  const merge=(next:TerminalTask)=>setTasks(prev=>prev.some(t=>t.task_id===next.task_id)?prev.map(t=>t.task_id===next.task_id?next:t):[...prev,next]);
+  const owns=(task:TerminalTask)=>!!selected.current&&task.conversation_id===selected.current;
+  const merge=(next:TerminalTask)=>{if(owns(next))setTasks(prev=>prev.some(t=>t.task_id===next.task_id)?prev.map(t=>t.task_id===next.task_id?next:t):[...prev,next]);};
   const approve=async(task:TerminalTask)=>{
+    if(!owns(task)||busy)return;
     setBusy(true);
     try{merge(await confirmTerminal(task.task_id,next_hash(task),ALL_ACKS));setNotice('');}
     catch(e){setNotice(e instanceof Error?e.message:'确认失败');}
     finally{setBusy(false);void load();inputRef.current?.focus();}
   };
   const stop=async(task:TerminalTask)=>{
+    if(!owns(task)||busy)return;
     setBusy(true);
     try{merge(await cancelTerminal(task.task_id));setNotice('');}
     catch(e){setNotice(e instanceof Error?e.message:'取消失败');}
     finally{setBusy(false);void load();}
   };
   const replan=async(task:TerminalTask)=>{
+    if(!owns(task)||busy)return;
     setBusy(true);
     try{merge(await proposeTerminal(task.instruction,task.model||model,task.relative_dir||'.',conversationId||undefined));scroll(true);setNotice('');}
     catch(e){setNotice(e instanceof Error?e.message:'重新规划失败');}
@@ -119,7 +137,7 @@ export default function TerminalPage(){
   };
   const waiting=[...tasks].reverse().find(t=>t.status==='awaiting_confirmation');
   const submit=async()=>{
-    const text=instruction.trim();if(!text||busy)return;
+    const text=instruction.trim();if(!text||busy||(conversationId&&conv?.conversation_id!==conversationId))return;
     if(waiting){
       const answer=text.toLowerCase();
       if(YES.includes(answer)){setInstruction('');await approve(waiting);return;}
@@ -130,7 +148,7 @@ export default function TerminalPage(){
     setBusy(true);
     try{
       let id=conversationId;
-      if(!id){const created=await newTerminalConversation();id=created.conversation_id;setConversationId(id);setConv(created);}
+      if(!id){const created=await newTerminalConversation();id=created.conversation_id;select(id);setConv(created);}
       merge(await proposeTerminal(text,model,directory,id));setHistory(h=>[...h,text].slice(-50));setHistoryIndex(-1);setInstruction('');setNotice('');scroll(true);
     }
     catch(e){setNotice(e instanceof Error?e.message:'规划失败');}
@@ -183,7 +201,7 @@ export default function TerminalPage(){
         <span className="ps1"><b>❯</b></span>
         <input ref={inputRef} aria-label="终端对话输入" autoComplete="off" spellCheck={false}
           placeholder={waiting?'待确认：输入 y 执行 / n 取消':busy?'处理中…':'用自然语言描述你想在终端做的事，回车发送'}
-          value={instruction} disabled={busy} onChange={e=>setInstruction(e.target.value)} onKeyDown={onKeyDown}/>
+          value={instruction} disabled={busy||Boolean(conversationId&&conv?.conversation_id!==conversationId)} onChange={e=>setInstruction(e.target.value)} onKeyDown={onKeyDown}/>
       </form>
       <footer className="terminal-foot">
         <span>{caps?.workspace||'读取工作区…'}</span>
