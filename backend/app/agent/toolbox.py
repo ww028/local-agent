@@ -107,13 +107,15 @@ class Tools:
         if name == "search_knowledge":
             return {"chunks": await self.knowledge.search(args.query, args.top_k)}
         doc = self.knowledge.preview(args.document_id)
-        chunks = doc["chunks"]
-        if args.chunk_id:
-            chunks = [c for c in chunks if c["chunk_id"] == args.chunk_id]
-            if not chunks:
+        if args.chunk_id is None:
+            content = doc["content"]
+        else:
+            chunk = next((c for c in doc["chunks"] if c["chunk_id"] == args.chunk_id), None)
+            if chunk is None:
                 raise ValueError("Chunk does not belong to document")
+            content = chunk["text"]
         return {
             "title": doc["document"]["title"],
-            "content": "\n\n".join(c["text"] for c in chunks)[:6000],
-            "truncated": sum(len(c["text"]) for c in chunks) > 6000,
+            "content": content[:6000],
+            "truncated": len(content) > 6000,
         }

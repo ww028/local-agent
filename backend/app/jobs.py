@@ -9,6 +9,21 @@ from app.agent.toolbox import Tools
 from app.chat_context import compose_chat
 from app.ollama_client import ModelError
 
+_PORT_WORD = r"(?:端口|\bports?\b)"
+_PORT_LIST = r"\d+(?:\s*(?:[,，、/]|和|与|及|\band\b|&)\s*\d+)*"
+
+
+def requested_ports(text):
+    """Only numbers attached to a port label, not unrelated PIDs or timeouts."""
+    if re.search(r"\d+\s*(?:[-–~～至到])\s*\d+", text):
+        raise ValueError("请逐个列出要查询的 TCP 端口，不支持区间")
+    groups = re.findall(rf"{_PORT_WORD}\s*[:：]?\s*({_PORT_LIST})", text, re.I)
+    groups += re.findall(rf"(?<![\d.])({_PORT_LIST})\s*(?:号)?\s*{_PORT_WORD}", text, re.I)
+    ports = {int(n) for group in groups for n in re.findall(r"\d+", group)}
+    if not ports or any(not 1 <= p <= 65535 for p in ports):
+        raise ValueError("请明确列出要查询的 TCP 端口，例如：端口 8091、8092（范围 1–65535）")
+    return ports
+
 
 class JobService:
     def __init__(self, state, repository):
@@ -99,13 +114,13 @@ class JobService:
             async with asyncio.timeout(180):
                 await self.state.chat_model.validate_model(job["model"])
                 instruction = job["instruction"]
-                required = set()
+                ports = set()
                 # Exact port requests must be grounded in a successful local
                 # query. An unapproved query must not invent a machine answer.
-                if re.search(r"端口|\bport\b", instruction, re.I) and re.search(r"\d", instruction):
+                if re.search(_PORT_WORD, instruction, re.I) and re.search(r"\d", instruction):
                     if not job["allow_diagnostics"]:
                         raise ModelError("本机端口查询未授权，请开启只读本机诊断后创建新任务")
-                    required.add("check_port")
+                    ports = requested_ports(instruction)
                 conversation = self.state.chat_repo.create_conversation(
                     "任务 · " + instruction[:50]
                 )
@@ -121,7 +136,7 @@ class JobService:
                 )
                 messages = compose_chat(instruction, [], self.state.settings)
                 async with aclosing(
-                    executor.run(run_id, messages, job["model"], required_tools=required)
+                    executor.run(run_id, messages, job["model"], required_ports=ports)
                 ) as stream:
                     async for item in stream:
                         if item["type"] == "token":

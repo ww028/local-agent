@@ -1,6 +1,7 @@
 """Bounded draft-and-review inference; no question-specific answer lookup."""
-from decimal import Decimal
 import re
+from decimal import Decimal
+
 from app.chat_context import cost
 from app.schemas import ChatMessage
 

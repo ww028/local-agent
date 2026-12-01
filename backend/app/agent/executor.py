@@ -11,7 +11,7 @@ class Executor:
     def __init__(self, model, tools, runs):
         self.model, self.tools, self.runs = model, tools, runs
 
-    async def run(self, run_id, messages, model, *, required_tools=None):
+    async def run(self, run_id, messages, model, *, required_tools=None, required_ports=()):
         payload = [m.model_dump(exclude_none=True) for m in messages]
         payload[0]["content"] += (
             " You are a local tool-enabled agent. Use tools for evidence and calculations. "
@@ -36,6 +36,7 @@ class Executor:
             for word in ("calculator", "计算工具", "用计算", "调用计算")
         )
         required = set(required_tools or [])
+        pending_ports = set(required_ports)
         if require_calculator:
             required.add("calculator")
         for step in range(6):
@@ -56,6 +57,7 @@ class Executor:
             tool_calls = response.get("tool_calls") or []
             if not tool_calls:
                 missing = required - used_tools
+                missing.update(f"check_port({p})" for p in pending_ports)
                 if missing:
                     if step == 5:
                         raise ModelError(
@@ -122,6 +124,8 @@ class Executor:
                     result = {"error": "Local tool unavailable"}
                 if not isinstance(result, dict) or "error" not in result:
                     used_tools.add(name)
+                    if name == "check_port" and isinstance(result, dict):
+                        pending_ports.discard(result.get("port"))
                 if isinstance(result, dict) and result.get("chunks"):
                     for chunk in result["chunks"]:
                         if chunk["chunk_id"] not in {c["chunk_id"] for c in sources}:
