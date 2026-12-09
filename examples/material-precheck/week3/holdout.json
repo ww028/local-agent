@@ -1,0 +1,12 @@
+[
+{"id":"H01","input":{"event":"campus","applicant":"student","material":"报名人叫远舟，通知请发给我：yuan@example.com。"},"presence":[true,true],"expected":{"申请人姓名":["齐全",["R101"]],"联系人邮箱":["齐全",["R102"]]}},
+{"id":"H02","input":{"event":"campus","applicant":"student","material":"申请人：罗同学。邮箱稍后补填。"},"presence":[true,false],"expected":{"申请人姓名":["齐全",["R101"]],"联系人邮箱":["缺项",["R102"]]}},
+{"id":"H03","input":{"event":"campus","applicant":"staff","material":"会务组报名，请发邮件到 staff@example.net。"},"presence":[false,true],"expected":{"申请人姓名":["缺项",["R101"]],"联系人邮箱":["无依据",["R103"]]}},
+{"id":"H04","input":{"event":"community","applicant":"student","material":"姓名：许禾。联系我可用 he@example.org。"},"presence":[true,true],"expected":{"申请人姓名":["齐全",["R201"]],"联系人邮箱":["规则冲突",["R202","R203"]]}},
+{"id":"H05","input":{"event":"community","applicant":"student","material":"周末有空，想参加社区活动。"},"presence":[false,false],"expected":{"申请人姓名":["缺项",["R201"]],"联系人邮箱":["规则冲突",["R202","R203"]]}},
+{"id":"H06","input":{"event":"community","applicant":"staff","material":"报名表：蒋宁（申请人）；联系方式暂未填写。"},"presence":[true,false],"expected":{"申请人姓名":["齐全",["R201"]],"联系人邮箱":["无依据",["R202"]]}},
+{"id":"H07","input":{"event":"lecture","applicant":"student","material":"联系人：lecture-test@example.com。申请人姓名："},"presence":[false,true],"expected":{"申请人姓名":["缺项",["R301"]],"联系人邮箱":["无依据",[]]}},
+{"id":"H08","input":{"event":"lecture","applicant":"staff","material":"我是沈溪，想听下午的分享。"},"presence":[true,false],"expected":{"申请人姓名":["齐全",["R301"]],"联系人邮箱":["无依据",[]]}},
+{"id":"H09","input":{"event":"lecture","applicant":"staff","material":"请预留一个位置。联系人邮箱暂缺。"},"presence":[false,false],"expected":{"申请人姓名":["缺项",["R301"]],"联系人邮箱":["无依据",[]]}},
+{"id":"H10","input":{"event":"campus","applicant":"staff","material":"我的姓名是唐黎；报名邮箱一栏没有填。"},"presence":[true,false],"expected":{"申请人姓名":["齐全",["R101"]],"联系人邮箱":["无依据",["R103"]]}}
+]
