@@ -94,3 +94,60 @@ async def test_concurrent_run_of_same_id_does_not_repeat(tmp_path):
         release.set()
         done = await running
     assert attempts(done) == [1, 1, 1, 1]
+
+
+def test_confirmation_is_explicit_and_survives_reopen(tmp_path):
+    db = tmp_path / 'flow.db'
+    with client(Workflow(db, extractor=fixed_extract)) as c:
+        key = c.post(BASE, json=BODY).json()['id']
+        path = f'{BASE}/{key}'
+        assert c.post(path + '/confirm', json={'draft_id': '0' * 64}).status_code == 409
+        ready = c.post(path + '/run').json()
+        assert ready['status'] == 'draft_ready' and 'confirmation' not in ready
+        assert [row['id'] for row in ready['draft']['evidence']] == ['R201', 'R202', 'R203']
+        assert c.post(path + '/confirm', json={}).status_code == 422
+        assert c.post(path + '/confirm', json={'draft_id': '0' * 64}).status_code == 409
+        assert c.get(path).json() == ready
+        request = {'draft_id': ready['draft']['draft_id']}
+        assert c.post(path + '/run').json() == ready
+        confirmed = c.post(path + '/confirm', json=request).json()
+        assert confirmed['status'] == 'completed' and confirmed['draft'] == ready['draft']
+        assert confirmed['confirmation']['draft_id'] == request['draft_id']
+        assert confirmed['confirmation']['confirmed_at']
+    with client(Workflow(db, extractor=fixed_extract)) as c:
+        assert c.get(path).json() == confirmed
+        assert c.post(path + '/confirm', json=request).json() == confirmed
+        assert c.post(path + '/run').json() == confirmed
+        assert c.post(path + '/confirm', json={'draft_id': '0' * 64}).status_code == 409
+        assert attempts(confirmed) == [1, 1, 1, 1]
+
+
+@pytest.mark.parametrize('event,applicant,status,ids,allowed', [
+    ('lecture', 'student', '依据不全', [], False),
+    ('community', 'staff', '选填', ['R202'], True),
+])
+def test_evidence_gap_is_not_the_same_as_optional(tmp_path, event, applicant, status, ids, allowed):
+    with client(Workflow(tmp_path / 'flow.db', extractor=fixed_extract)) as c:
+        key = c.post(BASE, json={**BODY, 'event': event, 'applicant': applicant}).json()['id']
+        path = f'{BASE}/{key}'
+        ready = c.post(path + '/run').json()
+        assert ready['status'] == 'draft_ready'
+        assert ready['draft']['items'][1] == {'field': '联系人邮箱', 'status': status, 'rule_ids': ids}
+        assert ready['draft']['missing_evidence'] == ([] if allowed else ['联系人邮箱'])
+        result = c.post(path + '/confirm', json={'draft_id': ready['draft']['draft_id']})
+        assert result.status_code == (200 if allowed else 409)
+        assert c.get(path).json()['status'] == ('completed' if allowed else 'draft_ready')
+
+
+def test_legacy_draft_gets_review_snapshot_without_rerun(tmp_path):
+    flow = Workflow(tmp_path / 'flow.db', extractor=fixed_extract)
+    key = flow.create({**BODY, 'simulate_lookup_timeout': False})['id']
+    state = asyncio.run(flow.run(key))
+    draft = state['draft']
+    state['draft'] = {name: draft[name] for name in ('items', 'evidence')}
+    state['steps']['draft']['output'] = state['draft']
+    flow.save(state)
+    read = flow.read(key)
+    assert read['status'] == 'draft_ready' and read['draft'] == draft
+    assert attempts(read) == [1, 1, 1, 1]
+    assert flow.confirm(key, draft['draft_id'])['status'] == 'completed'

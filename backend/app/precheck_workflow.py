@@ -4,6 +4,8 @@ import asyncio
 import json
 import sqlite3
 from contextlib import closing
+from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -24,6 +26,29 @@ class WorkflowInput(Strict):
     event: str
     applicant: str
     simulate_lookup_timeout: bool = False
+
+
+class ConfirmInput(Strict):
+    draft_id: str = Field(pattern=r'^[0-9a-f]{64}$')
+
+
+def reviewable_draft(key, items, evidence):
+    """Freeze the result and the source excerpts together; don't decide without evidence."""
+    result, missing = [], []
+    for item in items:
+        field = item['field']
+        rows = {row['id']: row for row in evidence if row['field'] == field
+                and row['text'].strip() and 0 < row['start_line'] <= row['end_line']}
+        ids = item['rule_ids']
+        if not ids or set(ids) != rows.keys():
+            missing.append(field)
+            item = {**item, 'status': '依据不全', 'rule_ids': []}
+        elif item['status'] == '无依据' and all(rows[rule_id]['kind'] == 'optional' for rule_id in ids):
+            item = {**item, 'status': '选填'}
+        result.append(item)
+    snapshot = {'items': result, 'evidence': evidence, 'missing_evidence': missing}
+    encoded = json.dumps([key, snapshot], ensure_ascii=False, sort_keys=True).encode('utf-8')
+    return {**snapshot, 'draft_id': sha256(encoded).hexdigest()}
 
 
 async def extract(material):
@@ -71,6 +96,27 @@ class Workflow:
             for step in state['steps'].values():
                 if step['status'] == 'running':
                     step.update(status='failed', error='interrupted')
+        draft = state['draft']
+        if draft is not None and 'draft_id' not in draft:
+            state['draft'] = reviewable_draft(key, draft['items'], draft['evidence'])
+            state['steps']['draft']['output'] = state['draft']
+        return state
+
+    def confirm(self, key, draft_id):
+        # Intentionally synchronous within the single API worker: no await between read and save.
+        state = self.read(key)
+        if state['status'] not in ('draft_ready', 'completed'):
+            raise HTTPException(409, '草稿尚未生成，不能确认')
+        draft = state['draft']
+        if draft['draft_id'] != draft_id:
+            raise HTTPException(409, '草稿标识不匹配，请重新核对当前草稿')
+        if draft['missing_evidence']:
+            raise HTTPException(409, '存在依据不全的字段，不能确认完成')
+        if state['status'] == 'completed':
+            return state
+        state['confirmation'] = {'draft_id': draft_id, 'confirmed_at': datetime.now(timezone.utc).isoformat()}
+        state['status'] = 'completed'
+        self.save(state)
         return state
 
     def save(self, state):
@@ -81,7 +127,7 @@ class Workflow:
         if key in self.inflight:
             return self.read(key)
         state = self.read(key)
-        if state['status'] == 'draft_ready':
+        if state['status'] in ('draft_ready', 'completed'):
             return state
         self.inflight.add(key)
         try:
@@ -130,7 +176,7 @@ class Workflow:
             rules = [Rule(id=row['id'], field=row['field'], scope=row['scope'],
                           required=row['kind'] == 'required') for row in steps['lookup']['output']]
             return validate_draft(json.dumps(steps['extract']['output']), rules)
-        return {'items': steps['validate']['output'], 'evidence': steps['lookup']['output']}
+        return reviewable_draft(state['id'], steps['validate']['output'], steps['lookup']['output'])
 
 
 def make_workflow_router(flow):
@@ -149,5 +195,9 @@ def make_workflow_router(flow):
     @router.post('/{key}/run')
     async def run(key: UUID):
         return await flow.run(str(key))
+
+    @router.post('/{key}/confirm')
+    async def confirm(key: UUID, data: ConfirmInput):
+        return flow.confirm(str(key), data.draft_id)
 
     return router
