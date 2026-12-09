@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>材料预审实验</title>
+<style>body{margin:0;background:#fafafa;color:#20242a;font:16px/1.55 system-ui,sans-serif}main{max-width:760px;margin:38px auto;padding:0 20px}h1{margin-bottom:6px}p{margin:8px 0 16px}label{display:block;font-weight:600;margin:16px 0 6px}textarea,select,button{font:inherit}textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #aab1bb;border-radius:5px;background:white}button{padding:6px 16px;margin:12px 6px 0 0}section{border-top:1px solid #d5d8dc;margin-top:20px;padding:10px 0}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;border-bottom:1px solid #ddd}#status{font-weight:650}</style>
+<main><h1>材料预审实验</h1><p>本机运行。草稿仅供人工核对，不保存、不提交。</p>
+<form id="form"><label for="material">申请材料（纯文本）</label><textarea id="material" required maxlength="4000" rows="4">申请人：小林&#10;联系人邮箱：</textarea>
+<label for="applicant">报名人类型</label><select id="applicant"><option value="student">学生</option><option value="staff">工作人员</option></select>
+<label for="rules">规则（JSON）</label><textarea id="rules" rows="5">[
+  {"id":"R1","field":"申请人姓名","required":true,"scope":"all"},
+  {"id":"R2","field":"联系人邮箱","required":true,"scope":"student"}
+]</textarea>
+<button id="submit">开始预审</button><button type="button" id="cancel" disabled>取消</button></form>
+<section aria-label="运行状态"><p id="status" role="status" aria-live="polite">尚未运行</p><div id="draft" hidden><h2>待人工核对的草稿</h2><p id="tool"></p><table><thead><tr><th scope="col"><span>检查项</span></th><th scope="col"><span>状态</span></th><th scope="col"><span>依据</span></th></tr></thead><tbody id="items"></tbody></table></div></section>
+</main><script>
+const el=id=>document.getElementById(id);
+let current=null;
+function state(text){el('status').textContent=text}
+function clearDraft(){el('draft').hidden=true;el('items').replaceChildren();el('tool').textContent=''}
+function busy(value){el('submit').disabled=value;el('cancel').disabled=!value}
+function display(result){
+  if(!Array.isArray(result.draft)||result.draft.length!==2||result.tool?.name!=='lookup_rules') throw new Error('invalid response');
+  for (const item of result.draft){
+    const tr=document.createElement('tr');
+    for(const value of [item.field,item.status,item.rule_ids.join('、')||'—']){
+      const td=document.createElement('td'), span=document.createElement('span');span.textContent=value;td.append(span);tr.append(td);
+    }
+    el('items').append(tr);
+  }
+  el('tool').textContent=`已查询 ${result.tool.rules.length} 条适用规则。`;
+  el('draft').hidden=false;
+}
+el('cancel').onclick=()=>{if(current){const old=current;current=null;old.abort();clearDraft();busy(false);state('已取消，未生成草稿。')}};
+el('form').onsubmit=async event=>{
+  event.preventDefault(); if(current)return; clearDraft();
+  let rules;
+  try{rules=JSON.parse(el('rules').value);if(!Array.isArray(rules))throw new Error();}catch{state('规则必须是 JSON 数组，未生成草稿。');return}
+  const controller=new AbortController(); current=controller; busy(true); state('正在查询规则并检查材料…');
+  try{
+    const response=await fetch('/api/precheck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({material:el('material').value,applicant:el('applicant').value,rules}),signal:controller.signal});
+    const result=await response.json();
+    if(current!==controller)return;
+    if(!response.ok){state(result.message||(response.status===422?'输入字段或规则不合法，未生成草稿。':'预审失败，未生成草稿。'));return}
+    display(result);state('预审完成，请核对草稿。');
+  }catch{if(current===controller){clearDraft();state('无法取得有效结果，未生成草稿。')}}
+  finally{if(current===controller){current=null;busy(false)}}
+};
+</script></html>
