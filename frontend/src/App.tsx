@@ -6,6 +6,7 @@ import JobsPage from "./pages/JobsPage";
 import TerminalPage from "./pages/TerminalPage";
 import BrowserPage from "./pages/BrowserPage";
 import MemoryPage from "./pages/MemoryPage";
+import PrecheckPage from "./pages/PrecheckPage";
 
 const ICONS: Record<string, string> = {
   chat: "M4 4h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H8l-4 3V5a1 1 0 0 1 1-1Z",
@@ -37,6 +38,7 @@ export default function App() {
         <nav>
           <NavLink to="/" end><Icon name="chat" /><span>对话</span></NavLink>
           <NavLink to="/documents"><Icon name="docs" /><span>知识库</span></NavLink>
+          <NavLink to="/precheck"><Icon name="jobs" /><span>材料预审 · 实验</span></NavLink>
           <NavLink to="/terminal" title="实验功能：命令可能修改文件或结束进程，使用前检查计划"><Icon name="terminal" /><span>AI终端 · 实验</span></NavLink>
           <NavLink to="/browser"><Icon name="browser" /><span>浏览器读取 · 实验</span></NavLink>
           <NavLink to="/memory"><Icon name="docs" /><span>项目记忆</span></NavLink>
@@ -58,6 +60,7 @@ export default function App() {
           <Route path="/memory" element={<MemoryPage />} />
           <Route path="/jobs" element={<JobsPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/precheck" element={<PrecheckPage />} />
           <Route path="/runs" element={<RunsPage />} />
         </Routes>
       </main>

@@ -16,6 +16,7 @@ from app.config import Settings, get_settings
 from app.jobs import JobService
 from app.knowledge import KnowledgeService
 from app.ollama_client import OllamaChatModel, OllamaEmbeddingModel
+from app.precheck import make_router as make_precheck_router
 from app.routes import browser, chats, documents, jobs, memory, models, terminal
 from app.store.browser import BrowserPairingStore
 from app.store.chats import ChatRepository
@@ -135,6 +136,7 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
     app.include_router(memory.router)
     app.include_router(browser.router)
     app.include_router(terminal.router)
+    app.include_router(make_precheck_router())
 
     @app.get("/api/runs")
     async def list_runs(request: Request):
@@ -162,7 +164,7 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
 
         @app.get("/{route:path}", include_in_schema=False)
         async def web(route: str):
-            if route not in {"", "documents", "runs", "jobs", "terminal", "browser", "memory"}:
+            if route not in {"", "documents", "runs", "jobs", "terminal", "browser", "memory", "precheck"}:
                 raise HTTPException(404, "Not found")
             return FileResponse(dist / "index.html")
 

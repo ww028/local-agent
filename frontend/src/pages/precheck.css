@@ -1,0 +1,13 @@
+.precheck-page { height: 100%; overflow: auto; padding: 24px clamp(16px, 4vw, 44px); }
+.precheck-page h1 { font-size: 22px; margin: 0 0 8px; }
+.precheck-page h2 { font-size: 17px; }
+.precheck-page header p { color: #626b78; }
+.precheck-page form { display: grid; gap: 8px; max-width: 960px; }
+.precheck-page label { font-weight: 600; margin-top: 8px; }
+.precheck-page textarea, .precheck-page select { font: inherit; background: white; color: inherit; border: 1px solid #d7deea; border-radius: 8px; padding: 8px 10px; }
+.precheck-page textarea { width: 100%; resize: vertical; }
+.precheck-page select { width: fit-content; }
+.precheck-actions { display: flex; gap: 8px; margin-top: 6px; }
+.precheck-result { max-width: 960px; margin-top: 18px; border-top: 1px solid #eee; }
+.precheck-result table { width: 100%; border-collapse: collapse; }
+.precheck-result th, .precheck-result td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; }
