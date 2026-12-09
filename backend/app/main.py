@@ -18,6 +18,7 @@ from app.knowledge import KnowledgeService
 from app.ollama_client import OllamaChatModel, OllamaEmbeddingModel
 from app.precheck import make_router as make_precheck_router, precheck
 from app.precheck_rag import RuleIndex
+from app.precheck_workflow import Workflow, make_workflow_router
 from app.routes import browser, chats, documents, jobs, memory, models, terminal
 from app.store.browser import BrowserPairingStore
 from app.store.chats import ChatRepository
@@ -143,6 +144,7 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
         return await precheck(data, rule_index)
 
     app.include_router(make_precheck_router(run_precheck))
+    app.include_router(make_workflow_router(Workflow(config.db_path.with_name('precheck-workflows.db'))))
 
     @app.get("/api/runs")
     async def list_runs(request: Request):

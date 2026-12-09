@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import PrecheckWorkflow from "./PrecheckWorkflow";
 import "./precheck.css";
 
 type Item = { field: string; status: string; rule_ids: string[] };
@@ -90,7 +91,9 @@ export default function PrecheckPage() {
 
   return (
     <section className="precheck-page">
-      <header><h1>材料预审 · 实验</h1><p>使用本地模型与只读规则检查材料。草稿仅供核对，不保存、不提交。</p></header>
+      <header><h1>材料预审 · 实验</h1><p>即时预审不保存；下方工作流会在本机保存材料和草稿，仅供实验，不会提交。</p></header>
+      <PrecheckWorkflow />
+      <h2>即时预审（前几周对照）</h2>
       <form onSubmit={submit}>
         <label htmlFor="precheck-material">申请材料（纯文本）</label>
         <textarea id="precheck-material" value={material} rows={4} maxLength={4000} required disabled={pending} onChange={(e) => setMaterial(e.target.value)} />
