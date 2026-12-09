@@ -11,7 +11,16 @@ class Executor:
     def __init__(self, model, tools, runs):
         self.model, self.tools, self.runs = model, tools, runs
 
-    async def run(self, run_id, messages, model, *, required_tools=None, required_ports=()):
+    async def run(
+        self,
+        run_id,
+        messages,
+        model,
+        *,
+        required_tools=None,
+        required_ports=(),
+        document_ids=None,
+    ):
         payload = [m.model_dump(exclude_none=True) for m in messages]
         payload[0]["content"] += (
             " You are a local tool-enabled agent. Use tools for evidence and calculations. "
@@ -100,7 +109,10 @@ class Executor:
                     remaining = (
                         limit - sum(len(m.get("content", "").encode()) + 32 for m in payload) - 128
                     )
-                    result = await asyncio.wait_for(self.tools.run(name, arguments), timeout=30)
+                    result = await asyncio.wait_for(
+                        self.tools.run(name, arguments, document_ids=document_ids),
+                        timeout=30,
+                    )
                     if isinstance(result, dict) and "chunks" in result:
                         selected = []
                         used = 0

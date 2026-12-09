@@ -18,27 +18,66 @@ class ChatRepository:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self._conn = conn
 
-    def create_conversation(self, title: str = "New conversation") -> str:
+    def create_conversation(
+        self, title: str = "New conversation", document_ids: list[str] | None = None
+    ) -> str:
         key = uuid.uuid4().hex
         timestamp = now()
         with self._conn:
             self._conn.execute(
-                "INSERT INTO conversations VALUES (?, ?, ?, ?)",
-                (key, title, timestamp, timestamp),
+                "INSERT INTO conversations (conversation_id,title,created_at,updated_at,document_ids) "
+                "VALUES (?,?,?,?,?)",
+                (
+                    key,
+                    title,
+                    timestamp,
+                    timestamp,
+                    json.dumps(list(dict.fromkeys(document_ids or []))),
+                ),
             )
         return key
+
+    def _row(self, row: sqlite3.Row) -> dict:
+        data = dict(row)
+        try:
+            values = json.loads(data.get("document_ids") or "[]")
+        except (TypeError, ValueError):
+            values = []
+        data["document_ids"] = [item for item in values if isinstance(item, str)]
+        return data
 
     def get(self, key: str) -> dict | None:
         row = self._conn.execute(
             "SELECT * FROM conversations WHERE conversation_id = ?", (key,)
         ).fetchone()
-        return dict(row) if row else None
+        return self._row(row) if row else None
 
     def list_all(self) -> list[dict]:
         return [
-            dict(row)
+            self._row(row)
             for row in self._conn.execute("SELECT * FROM conversations ORDER BY updated_at DESC")
         ]
+
+    def document_ids(self, key: str) -> list[str]:
+        row = self._conn.execute(
+            "SELECT document_ids FROM conversations WHERE conversation_id = ?", (key,)
+        ).fetchone()
+        if not row:
+            return []
+        try:
+            values = json.loads(row[0] or "[]")
+        except (TypeError, ValueError):
+            return []
+        return [item for item in values if isinstance(item, str)]
+
+    def set_documents(self, key: str, document_ids: list[str]) -> list[str]:
+        unique = list(dict.fromkeys(document_ids))
+        with self._conn:
+            self._conn.execute(
+                "UPDATE conversations SET document_ids=?, updated_at=? WHERE conversation_id=?",
+                (json.dumps(unique), now(), key),
+            )
+        return unique
 
     def messages(self, key: str) -> list[dict]:
         return [

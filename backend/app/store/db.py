@@ -65,6 +65,11 @@ def get_connection(settings: Settings) -> sqlite3.Connection:
     }.items():
         if name not in columns:
             conn.execute(f"ALTER TABLE messages ADD COLUMN {name} {declaration}")
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(conversations)")}
+    if "document_ids" not in columns:
+        conn.execute(
+            "ALTER TABLE conversations ADD COLUMN document_ids TEXT NOT NULL DEFAULT '[]'"
+        )
     for table, additions in {
         "documents": {
             "status": "TEXT NOT NULL DEFAULT 'pending'",
@@ -73,8 +78,15 @@ def get_connection(settings: Settings) -> sqlite3.Connection:
             "byte_size": "INTEGER DEFAULT 0",
             "indexed_chunks": "INTEGER DEFAULT 0",
             "version": "INTEGER DEFAULT 1",
+            "char_count": "INTEGER DEFAULT 0",
+            "segment_count": "INTEGER DEFAULT 0",
+            "source_names": "TEXT NOT NULL DEFAULT '[]'",
         },
-        "chunks": {"start_line": "INTEGER DEFAULT 1", "end_line": "INTEGER DEFAULT 1"},
+        "chunks": {
+            "start_line": "INTEGER DEFAULT 1",
+            "end_line": "INTEGER DEFAULT 1",
+            "segment_id": "TEXT",
+        },
         "messages": {"citations": "TEXT NOT NULL DEFAULT '[]'"},
     }.items():
         columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
@@ -84,6 +96,25 @@ def get_connection(settings: Settings) -> sqlite3.Connection:
     conn.execute(
         "CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(chunk_id UNINDEXED, terms)"
     )
+    conn.execute(
+        'CREATE INDEX IF NOT EXISTS chunks_document_order ON chunks(document_id, "order")'
+    )
+    conn.executescript("""
+    CREATE TABLE IF NOT EXISTS segments (
+      segment_id TEXT PRIMARY KEY,
+      document_id TEXT NOT NULL,
+      ordinal INTEGER NOT NULL,
+      title TEXT,
+      start_line INTEGER NOT NULL,
+      end_line INTEGER NOT NULL,
+      char_count INTEGER NOT NULL,
+      chunk_start_order INTEGER,
+      chunk_end_order INTEGER,
+      created_at TEXT NOT NULL,
+      UNIQUE(document_id, ordinal)
+    );
+    CREATE INDEX IF NOT EXISTS segments_document ON segments(document_id, ordinal);
+    """)
     conn.execute("UPDATE documents SET status = 'pending' WHERE status = 'indexing'")
     conn.executescript("""
     CREATE TABLE IF NOT EXISTS runs (run_id TEXT PRIMARY KEY, conversation_id TEXT,

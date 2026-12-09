@@ -25,6 +25,101 @@ class ToolModel(FakeModel):
         return {"content": "5"}
 
 
+def test_conversation_scopes_attached_documents(tmp_path):
+    s = Settings(
+        _env_file=None,
+        data_dir=tmp_path,
+        db_path=tmp_path / "test.db",
+        lancedb_dir=tmp_path / "lance",
+        llm_model="test:local",
+    )
+    app = create_app(s, ToolModel())
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        app.state.knowledge.embedding = Embedding()
+        blue = c.post(
+            "/api/documents", files={"file": ("blue.md", "蓝莓超时73秒。")}
+        ).json()
+        red = c.post(
+            "/api/documents", files={"file": ("red.md", "苹果超时99秒。")}
+        ).json()
+        c.portal.call(app.state.knowledge.queue.join)
+
+        def send(**kwargs):
+            response = c.post(
+                "/api/chats/stream",
+                json={"message": "超时时间", "mode": "knowledge", **kwargs},
+            )
+            assert response.status_code == 200, response.text
+            return [
+                json.loads(line[6:])
+                for line in response.text.splitlines()
+                if line.startswith("data: ")
+            ]
+
+        frames = send(document_ids=[blue["document_id"]])
+        key = frames[0]["conversation_id"]
+        citations = next(f["citations"] for f in frames if f["type"] == "citation")
+        assert {citation["document_id"] for citation in citations} == {blue["document_id"]}
+        saved = c.get(f"/api/chats/{key}").json()["conversation"]
+        assert saved["document_ids"] == [blue["document_id"]]
+        assert [doc["document_id"] for doc in saved["documents"]] == [blue["document_id"]]
+
+        follow_up = send(conversation_id=key)
+        follow_citations = next(f["citations"] for f in follow_up if f["type"] == "citation")
+        assert {citation["document_id"] for citation in follow_citations} == {
+            blue["document_id"]
+        }
+
+        cleared = send(conversation_id=key, document_ids=[])
+        assert any(
+            citation["document_id"] == red["document_id"]
+            for frame in cleared
+            if frame["type"] == "citation"
+            for citation in frame["citations"]
+        )
+        assert c.get(f"/api/chats/{key}").json()["conversation"]["document_ids"] == []
+        missing = c.post(
+            "/api/chats/stream",
+            json={"message": "超时时间", "mode": "knowledge", "document_ids": ["missing"]},
+        )
+        assert missing.status_code == 404
+
+
+def test_batch_import_and_paged_preview(tmp_path):
+    s = Settings(
+        _env_file=None,
+        data_dir=tmp_path,
+        db_path=tmp_path / "test.db",
+        lancedb_dir=tmp_path / "lance",
+        llm_model="test:local",
+    )
+    app = create_app(s, ToolModel())
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        app.state.knowledge.embedding = Embedding()
+        uploaded = c.post(
+            "/api/documents/batch",
+            files=[
+                ("files", ("001_周紀.md", "周紀正文")),
+                ("files", ("002_秦紀.md", "秦紀正文")),
+            ],
+            data={"merge": "true", "title": "测试书"},
+        )
+        assert uploaded.status_code == 200
+        document = uploaded.json()["documents"][0]
+        assert document["segment_count"] == 2 and document["title"] == "测试书"
+        key = document["document_id"]
+        c.portal.call(app.state.knowledge.queue.join)
+        page = c.get(f"/api/documents/{key}?offset=0&limit=1").json()
+        assert page["chunk_total"] >= 1 and len(page["chunks"]) == 1
+        assert "content" not in page
+        chunk_id = page["chunks"][0]["chunk_id"]
+        window = c.get(f"/api/documents/{key}/chunks/{chunk_id}")
+        assert window.status_code == 200
+        assert window.json()["target_chunk_id"] == chunk_id
+        assert c.get(f"/api/documents/{key}/chunks/nope").status_code == 404
+        assert c.delete(f"/api/documents/{key}").status_code == 200
+
+
 def test_end_to_end_mock(tmp_path):
     s = Settings(
         _env_file=None,

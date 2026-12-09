@@ -12,6 +12,7 @@ class Chunk:
     order: int
     start_line: int = 1
     end_line: int = 1
+    segment_id: str | None = None
 
 
 def chunk_markdown(

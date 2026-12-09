@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 
 router = APIRouter(tags=["knowledge"])
@@ -19,27 +19,98 @@ def valid(key):
         raise HTTPException(404, "Document not found")
 
 
+def optional(value: str | None) -> str | None:
+    return value if value and value.strip() else None
+
+
 @router.get("/api/documents")
 async def list_documents(request: Request):
     return {"documents": service(request).repo.list_all()}
 
 
 @router.post("/api/documents")
-async def ingest_document(request: Request, file: Annotated[UploadFile, File()]):
-    data = await file.read(4 * 1024 * 1024 + 1)
+async def ingest_document(
+    request: Request,
+    file: Annotated[UploadFile, File()],
+    title: Annotated[str | None, Form()] = None,
+    segment_pattern: Annotated[str | None, Form()] = None,
+):
+    limit = service(request).settings.max_document_bytes
+    data = await file.read(limit + 1)
     try:
-        return await service(request).ingest(file.filename or "document.md", data)
+        return await service(request).ingest(
+            file.filename or "document.md",
+            data,
+            title=optional(title),
+            segment_pattern=optional(segment_pattern),
+        )
+    except (ValueError, UnicodeError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/api/documents/batch")
+async def ingest_documents(
+    request: Request,
+    files: Annotated[list[UploadFile], File()],
+    merge: Annotated[bool, Form()] = True,
+    title: Annotated[str | None, Form()] = None,
+    segment_pattern: Annotated[str | None, Form()] = None,
+):
+    if not files:
+        raise HTTPException(400, "No documents selected")
+    limit = service(request).settings.max_document_bytes
+    payloads: list[tuple[str, bytes]] = []
+    total = 0
+    for upload in files:
+        data = await upload.read(limit + 1)
+        total += len(data)
+        if merge and total > limit:
+            raise HTTPException(400, "Combined document exceeds the configured size limit")
+        payloads.append((upload.filename or "document.md", data))
+    knowledge = service(request)
+    try:
+        if merge:
+            document = await knowledge.ingest_batch(
+                payloads,
+                title=optional(title),
+                segment_pattern=optional(segment_pattern),
+            )
+            return {"documents": [document]}
+        documents = [
+            await knowledge.ingest(
+                name,
+                data,
+                title=optional(title),
+                segment_pattern=optional(segment_pattern),
+            )
+            for name, data in payloads
+        ]
+        return {"documents": documents}
     except (ValueError, UnicodeError) as exc:
         raise HTTPException(400, str(exc)) from exc
 
 
 @router.get("/api/documents/{key}")
-async def preview(key: str, request: Request):
+async def preview(
+    key: str,
+    request: Request,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+):
     valid(key)
     try:
-        return service(request).preview(key)
-    except (KeyError, FileNotFoundError) as exc:
+        return service(request).preview_page(key, offset, limit)
+    except KeyError as exc:
         raise HTTPException(404, "Document not found") from exc
+
+
+@router.get("/api/documents/{key}/chunks/{chunk_id}")
+async def chunk_window(key: str, chunk_id: str, request: Request):
+    valid(key)
+    try:
+        return service(request).chunk_window(key, chunk_id)
+    except KeyError as exc:
+        raise HTTPException(404, "Document or chunk not found") from exc
 
 
 @router.post("/api/documents/{key}/reindex")

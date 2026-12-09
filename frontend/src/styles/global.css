@@ -80,6 +80,15 @@ select { max-width: 300px; border: 1px solid #d7deea; border-radius: 6px; paddin
 .document-list { width: 300px; overflow: auto; }
 .upload-zone { display: block; padding: 20px; background: #edf2ff; border: 1px dashed #90a8f1; border-radius: 10px; }
 .upload-zone input { display: block; width: 100%; margin-top: 10px; }
+.upload-options { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; font-size: 13px; color: #495468; }
+.upload-options input[type="text"], .upload-options input:not([type]) { border: 1px solid #d7deea; border-radius: 8px; padding: 8px; width: 100%; }
+.document-meta { color: #79859a; font-size: 12px; margin: 4px 0; }
+.segment-outline { margin: 12px 0; padding: 10px; border: 1px solid #e1e7f0; border-radius: 8px; }
+.segment-outline ol { margin: 8px 0 0; padding-left: 20px; max-height: 220px; overflow: auto; }
+.segment-link { border: 0; background: transparent; text-align: left; padding: 3px 0; color: #2450a4; }
+.segment-link small { color: #79859a; margin-left: 8px; }
+.chunk-page-head { color: #79859a; font-size: 12px; margin: 12px 0 4px; }
+.chunk-pager { display: flex; gap: 8px; padding: 12px 0; }
 .document-item { background: white; border: 1px solid #e1e7f0; border-radius: 10px; margin: 12px 0; padding: 12px; }
 .document-item>button { border: 0; font-weight: 600; text-align: left; }
 .document-preview { flex: 1; min-width: 0; overflow: auto; padding: 20px; background: white; border-radius: 10px; }
@@ -257,7 +266,20 @@ kbd { font-family:inherit; border:1px solid #c8d1e0; border-bottom-width:2px; bo
 .message-label {font-size:11px;color:#999;}.message-label button {background:transparent;border:0;color:#999;}.bubble.user .message-label {display:none;}
 .composer {padding:12px 22px 20px;display:block;}.composer-box {border:1px solid #e4e4e4;border-radius:22px;padding:14px 16px 12px;box-shadow:0 3px 15px #00000008;}
 .composer-box textarea {width:100%;resize:none;border:0;outline:none;padding:0;font-size:15px;min-height:48px;}
-.composer-bar {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;}.chip,.composer-bar select {font-size:12px;border:0;border-radius:20px;padding:5px 8px;background:transparent;}.chip.solid {background:#eef4ff;color:#3978e9;}.composer-spacer {flex:1;}.composer-model {font-size:12px;color:#888;}.send {border:0;border-radius:30px;background:#333;color:#fff;}
+.composer-bar {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;}.chip,.composer-bar select {font-size:12px;border:0;border-radius:20px;padding:5px 8px;background:transparent;}.chip.solid {background:#eef4ff;color:#3978e9;}.chip.warning {background:#fff4d6;color:#8a6100;}.composer-spacer {flex:1;}.composer-model {font-size:12px;color:#888;}.send {border:0;border-radius:30px;background:#333;color:#fff;}
+.hidden-file {display:none;}
+.attach-tray {display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin-bottom:8px;border:1px solid #d7deea;border-radius:12px;background:#f7f9ff;font-size:12px;}
+.attach-files {display:flex;flex-direction:column;min-width:0;max-width:320px;}
+.attach-files span {color:#79859a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.attach-tray input:not([type]) {border:1px solid #d7deea;border-radius:8px;padding:5px 8px;min-width:160px;}
+.attach-actions {display:flex;gap:6px;margin-left:auto;}
+.attached-docs {display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;font-size:12px;}
+.attached-label {color:#79859a;}
+.doc-chip {display:inline-flex;align-items:center;gap:4px;border:1px solid #d7deea;border-radius:999px;padding:3px 8px;background:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.doc-chip.pending,.doc-chip.indexing {border-color:#e8c36a;background:#fff8e8;}
+.doc-chip.ready {border-color:#9bd4b0;background:#f0faf4;}
+.doc-chip.error {border-color:#e6a3a3;background:#fff2f2;}
+.doc-chip button {border:0;background:transparent;color:#79859a;cursor:pointer;padding:0 2px;}
 .console-summary,.chat-summary {display:block;width:276px;flex:0 0 276px;overflow-y:auto;background:#fff;border:0;border-left:1px solid #eee;border-radius:0;padding:0 18px;}
 .summary-heading {height:64px;display:flex;align-items:center;font-size:16px;font-weight:600;border-bottom:1px solid #eee;margin:0 -18px;padding:0 18px;}
 .summary-block {width:100%;padding:22px 0;margin:0;border-bottom:1px solid #eee;}.summary-block h3 {font-size:13px;color:#999;font-weight:500;margin:0 0 14px;}.summary-sub {font-size:12px;color:#999;line-height:1.6;}.summary-title,.summary-line {font-size:13px;color:#333;overflow-wrap:anywhere;}.summary-action {font-size:12px;}.summary-steps {padding-left:16px;}

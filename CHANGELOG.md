@@ -6,6 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Long-document import foundation
+- Raised the per-file limit to configurable 32 MB and added merged multi-file import;
+  each filename becomes a volume heading and segment title.
+- Added structure segments, per-segment chunking, paginated document preview and
+  chunk-target lookup; existing citation links now open a chunk window.
+- Made embedding indexing resumable in batches; reindex explicitly resets progress.
+- Added a chat composer attachment entry; uploaded files remain in the local
+  knowledge base but retrieval is scoped to the current conversation by
+  `document_ids`. Legacy conversations without a scope keep searching all ready documents.
+- Set `NUM_CTX` / `OLLAMA_CONTEXT_LENGTH` baseline to 16384 for long-document work.
+- Verified with backend tests, frontend tests/build, API paging and browser outline/paging.
+- Hierarchical summaries and global book Q&A remain unimplemented (batch 2+).
+
 ### Browser reader connection simplification
 - One-time saved pairing; MV3 service worker WebSocket/reconnect without a control page.
 - Backend retains only extension origin/token hash; raw page jobs remain ephemeral and lost work is not replayed.

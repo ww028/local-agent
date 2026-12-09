@@ -32,6 +32,8 @@ export interface Conversation {
   conversation_id: string;
   title: string;
   updated_at: string;
+  document_ids?: string[];
+  documents?: DocumentMeta[];
 }
 export interface SavedMessage {
   id: number;
@@ -55,8 +57,30 @@ export interface DocumentMeta {
   indexed_chunks: number;
   chunk_count: number;
   byte_size: number;
+  char_count?: number;
+  segment_count?: number;
+  source_names?: string;
   created_at: string;
   updated_at: string;
+}
+export interface DocumentSegment {
+  segment_id: string;
+  ordinal: number;
+  title?: string | null;
+  start_line: number;
+  end_line: number;
+  char_count: number;
+  chunk_start_order?: number | null;
+  chunk_end_order?: number | null;
+}
+export interface DocumentChunk {
+  chunk_id: string;
+  heading?: string | null;
+  text: string;
+  order: number;
+  start_line: number;
+  end_line: number;
+  segment_id?: string | null;
 }
 export type JobStatus = "queued" | "running" | "cancelling" | "completed" | "failed" | "cancelled" | "interrupted";
 export interface Job {
@@ -111,6 +135,17 @@ export interface TerminalConversation {
 
 export interface DocumentPreview {
   document: DocumentMeta;
-  content: string;
-  chunks: { chunk_id: string; heading: string; text: string; start_line: number; end_line: number }[];
+  segments: DocumentSegment[];
+  chunks: DocumentChunk[];
+  offset: number;
+  limit: number;
+  chunk_total: number;
+}
+export interface DocumentChunkWindow {
+  document: DocumentMeta;
+  segment?: DocumentSegment | null;
+  segments: DocumentSegment[];
+  chunks: DocumentChunk[];
+  chunk_total: number;
+  target_chunk_id: string;
 }

@@ -1,4 +1,4 @@
-import type { Conversation, DocumentMeta, DocumentPreview, ModelList, SavedMessage, Job, TerminalTask } from "./types";
+import type { Conversation, DocumentChunkWindow, DocumentMeta, DocumentPreview, ModelList, SavedMessage, Job, TerminalTask } from "./types";
 
 export async function responseError(res: Response): Promise<string> {
   try {
@@ -87,13 +87,28 @@ export async function deleteChat(id: string,deleteMemories=false): Promise<void>
 export async function listDocuments(): Promise<{ documents: DocumentMeta[] }> {
   return parseJson(await fetch("/api/documents"));
 }
-export async function uploadDocument(file: File): Promise<{ document_id: string }> {
+export async function uploadDocument(file: File): Promise<DocumentMeta> {
   const form = new FormData();
   form.append("file", file);
   return parseJson(await fetch("/api/documents", { method: "POST", body: form }));
 }
-export async function getDocument(id: string): Promise<DocumentPreview> {
-  return parseJson(await fetch(`/api/documents/${encodeURIComponent(id)}`));
+export async function uploadDocuments(
+  files: File[],
+  options: { merge?: boolean; title?: string; segment_pattern?: string } = {},
+): Promise<{ documents: DocumentMeta[] }> {
+  const form = new FormData();
+  for (const file of files) form.append("files", file);
+  form.append("merge", String(options.merge ?? true));
+  if (options.title) form.append("title", options.title);
+  if (options.segment_pattern) form.append("segment_pattern", options.segment_pattern);
+  return parseJson(await fetch("/api/documents/batch", { method: "POST", body: form }));
+}
+export async function getDocument(id: string, offset = 0, limit = 20): Promise<DocumentPreview> {
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  return parseJson(await fetch(`/api/documents/${encodeURIComponent(id)}?${query}`));
+}
+export async function getDocumentChunk(id: string, chunkId: string): Promise<DocumentChunkWindow> {
+  return parseJson(await fetch(`/api/documents/${encodeURIComponent(id)}/chunks/${encodeURIComponent(chunkId)}`));
 }
 export async function reindexDocument(id: string): Promise<void> {
   await parseJson(await fetch(`/api/documents/${encodeURIComponent(id)}/reindex`, { method: "POST" }));

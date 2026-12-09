@@ -2,7 +2,7 @@
 
 ## 目标
 
-单机导入 Markdown/TXT（单文件不超过4MB），以结构切片保存并索引，支持
+单机导入 Markdown/TXT（单文件不超过32MB；多文件可合并为一本书），以结构切片保存并索引，支持
 十几万字资料的局部问题检索；回答附真实片段链接。不是一次性全文通读。
 
 ## 数据与一致性
@@ -17,10 +17,12 @@ SQLite为事实源：documents增加状态/错误/摘要哈希/版本/文件大�
 
 ## 切片
 
-按Markdown标题树/段落/代码围栏扫描，保存heading和start/end_line。
+先按 Markdown 标题、卷名或导入 pattern 分段，再逐段切片，保存 heading、
+segment_id 和 start/end_line，片段不跨段。分段内部按标题树/段落/代码围栏扫描，
 不将代码中的#识别为标题，保留代码/表格段落，长块才按有界字符切分；
 超长代码块允许被切分并明确其片段身份。参数验证防死循环。实际embedding
 输入还验证长度，设置truncate=false，不静默截断。先保守控制每片600字。
+分层摘要与全书问答设计见 [long-document-design.md](long-document-design.md)（批次2起）。
 
 ## 本地嵌入及混合检索
 
@@ -33,14 +35,18 @@ LanceDB同步操作放线程，不阻塞事件循环；所有写操作串行。
 
 ## API
 
-- POST /api/documents 上传，返回文档ID/索引状态。
+- POST /api/documents 单文件上传，返回文档ID/索引状态。
+- POST /api/documents/batch 多文件导入；merge=true 时按文件名生成卷标题并合并为一本书。
 - GET /api/documents 列表与进度。
-- GET /api/documents/{id} 原文、片段、行号。
+- GET /api/documents/{id}?offset=&limit= 分页元数据、分段与片段，不再返回全文。
+- GET /api/documents/{id}/chunks/{chunk_id} 引用定位，返回目标片段及前后邻接片段。
 - POST /api/documents/{id}/reindex 重建任务。
 - DELETE /api/documents/{id} 删除文件、元数据、向量。
 - POST /api/knowledge/search 返回可预览引用片段。
 - 聊天请求use_knowledge_base=true在生成前检索，SSE citation事件携带来源；
   对话存citation字段，刷新保留。模型使用[1]形式引用，候选来源与生成引用分开。
+- 聊天请求document_ids指定会话附件范围；附件仍存知识库，但只有该会话检索它们。
+  省略表示沿用会话范围，空数组表示清空并回退到全部 ready 文档。
 
 ## 安全及失败处理
 

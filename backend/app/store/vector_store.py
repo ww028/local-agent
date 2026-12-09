@@ -37,6 +37,27 @@ class LanceDBStore:
 
             await asyncio.to_thread(write)
 
+    async def append(self, *, document_id: str, chunks: list[dict], vectors: list[list[float]]):
+        """Idempotently add one embedding batch; used for resumable indexing."""
+        if len(chunks) != len(vectors) or not chunks:
+            raise ValueError("Embedding count mismatch")
+        rows = [
+            {"chunk_id": c["chunk_id"], "document_id": document_id, "text": c["text"], "vector": v}
+            for c, v in zip(chunks, vectors)
+        ]
+        ids = ",".join("'" + c["chunk_id"].replace("'", "''") + "'" for c in chunks)
+        async with self.lock:
+
+            def write():
+                table = self.table()
+                if table is None:
+                    self.db.create_table("chunks", data=rows)
+                else:
+                    table.delete(f"chunk_id IN ({ids})")
+                    table.add(rows)
+
+            await asyncio.to_thread(write)
+
     async def search(self, vector: list[float], *, top_k: int, accessible_document_ids: list[str]):
         if not accessible_document_ids:
             return []

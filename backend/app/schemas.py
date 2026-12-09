@@ -56,6 +56,9 @@ class ChatRequest(BaseModel):
     temperature: float | None = Field(default=None,ge=0,le=2)
     model: str | None = Field(default=None, max_length=200)
     top_k: int | None = Field(default=None, ge=1, le=20)
+    # Exact attachment scope for this conversation. None keeps the current
+    # scope; an empty list clears it and falls back to all indexed documents.
+    document_ids: list[str] | None = Field(default=None, max_length=500)
 
 
 class ChatStreamEvent(BaseModel):

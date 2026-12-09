@@ -42,7 +42,7 @@ export async function consumeSSE(
   }
 }
 export async function streamChat(
-  body: { project_id?:string|null;use_memory?:boolean;exclude_memory_ids?:string[]; reasoning?: boolean; message: string; model: string; conversation_id?: string | null; use_knowledge_base?: boolean; temperature?: number; mode?: "chat"|"knowledge"|"agent" },
+  body: { project_id?:string|null;use_memory?:boolean;exclude_memory_ids?:string[]; reasoning?: boolean; message: string; model: string; conversation_id?: string | null; use_knowledge_base?: boolean; temperature?: number; mode?: "chat"|"knowledge"|"agent"; document_ids?: string[] },
   onEvent: (event: StreamEvent) => void, signal: AbortSignal,
 ): Promise<void> {
   const response = await fetch("/api/chats/stream", {

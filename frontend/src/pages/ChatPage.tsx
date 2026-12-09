@@ -1,11 +1,13 @@
 import SidebarContent from "../components/SidebarContent";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deleteChat, getChat, getModels, listChats, memoryApi, renameChat } from "../api/client";
+import { deleteChat, getChat, getModels, listChats, listDocuments, memoryApi, renameChat, uploadDocument, uploadDocuments } from "../api/client";
 import { streamChat } from "../api/sse";
 import { discardRejectedTurn } from '../api/chatRecovery';
-import type { Conversation, MemoryProject, ModelList, SavedMessage } from "../api/types";
+import type { Conversation, DocumentMeta, MemoryProject, ModelList, SavedMessage } from "../api/types";
 import { useSelectedProject } from "../store/selectedProject";
 import MessageBubble from "../components/MessageBubble";
+
+const docStatuses: Record<string,string> = { pending:"待索引", indexing:"索引中", ready:"可检索", error:"索引失败" };
 
 export default function ChatPage() {
   const project = useSelectedProject();
@@ -17,6 +19,11 @@ export default function ChatPage() {
   }, [project]);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<SavedMessage[]>([]);
+  const [attachedDocs, setAttachedDocs] = useState<DocumentMeta[]>([]);
+  const [stagedFiles, setStagedFiles] = useState<File[]>([]);
+  const [mergeDocs, setMergeDocs] = useState(true);
+  const [docTitle, setDocTitle] = useState("");
+  const [uploadingDocs, setUploadingDocs] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [active, setActive] = useState<string | null>(sessionStorage.getItem("local-agent-active"));
   const [models, setModels] = useState<ModelList | null>(null);
@@ -46,6 +53,8 @@ export default function ChatPage() {
   const controller = useRef<AbortController | null>(null);
   const pending = useRef(false);
   const end = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const docsIndexing = attachedDocs.some(doc => doc.status === "pending" || doc.status === "indexing");
 
   const refresh = useCallback(async () => {
     const result = await listChats();
@@ -61,11 +70,53 @@ export default function ChatPage() {
   useEffect(() => {
     void Promise.all([refresh(), refreshModels()]).catch(e => setError(String(e.message)));
     const key=sessionStorage.getItem("local-agent-active");
-    if(key) void getChat(key).then(result=>setMessages(result.messages)).catch(()=>setActive(null));
+    if(key) void getChat(key).then(result=>{setMessages(result.messages);setAttachedDocs(result.conversation.documents??[]);}).catch(()=>setActive(null));
     return () => controller.current?.abort();
   }, [refresh, refreshModels]);
   useEffect(()=>{ if(active)sessionStorage.setItem("local-agent-active",active);else sessionStorage.removeItem("local-agent-active"); },[active]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages]);
+  useEffect(() => {
+    if (!docsIndexing) return;
+    const timer = setInterval(() => {
+      void listDocuments().then(result => {
+        const latest = new Map(result.documents.map(doc => [doc.document_id, doc]));
+        setAttachedDocs(previous => previous.map(doc => latest.get(doc.document_id) ?? doc));
+      }).catch(() => undefined);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [docsIndexing]);
+
+  const stageFiles = (files: FileList | null) => {
+    if (!files) return;
+    const list = Array.from(files);
+    if (list.length) { setStagedFiles(list); setMergeDocs(list.length > 1); }
+  };
+  const cancelStaged = () => { setStagedFiles([]); setDocTitle(""); };
+  const uploadStaged = async () => {
+    if (!stagedFiles.length || uploadingDocs) return;
+    setUploadingDocs(true); setError("");
+    try {
+      let uploaded: DocumentMeta[] = [];
+      if (stagedFiles.length > 1 && mergeDocs) {
+        uploaded = (await uploadDocuments(stagedFiles, { merge: true, title: docTitle.trim() || undefined })).documents;
+      } else {
+        for (const file of stagedFiles) uploaded.push(await uploadDocument(file));
+      }
+      setAttachedDocs(previous => {
+        const known = new Set(previous.map(doc => doc.document_id));
+        return [...previous, ...uploaded.filter(doc => !known.has(doc.document_id))];
+      });
+      setStagedFiles([]); setDocTitle("");
+      if (mode !== "knowledge") setMode("knowledge");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "资料上传失败");
+    } finally {
+      setUploadingDocs(false);
+    }
+  };
+  const removeAttachment = (id: string) => {
+    setAttachedDocs(previous => previous.filter(doc => doc.document_id !== id));
+  };
 
   const open = async (id: string) => {
     if (pending.current) return;
@@ -73,7 +124,7 @@ export default function ChatPage() {
     setBusy(true); setError("");
     try {
       const result = await getChat(id);
-      setActive(id); setMessages(result.messages);setSteps([]);
+      setActive(id); setMessages(result.messages);setSteps([]);setAttachedDocs(result.conversation.documents??[]);setStagedFiles([]);
     } catch (e) { setError(e instanceof Error ? e.message : "会话加载失败"); }
     finally { pending.current = false; setBusy(false); }
   };
@@ -81,13 +132,15 @@ export default function ChatPage() {
     if (busy || !window.confirm("删除这个会话和本地历史？")) return;
     try {
       await deleteChat(id);
-      if (id === active) { setActive(null); setMessages([]); }
+      if (id === active) { setActive(null); setMessages([]); setAttachedDocs([]); setStagedFiles([]); }
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "删除失败"); }
   };
   const send = async () => {
     const text = input.trim();
     if (!text || pending.current || !model) return;
+    if (stagedFiles.length) { setError("先上传或取消待上传的资料"); return; }
+    if (mode === "knowledge" && docsIndexing) { setError("资料还在索引，完成后才能基于它提问。"); return; }
     pending.current = true;
     const abort = new AbortController();
     controller.current = abort;
@@ -102,7 +155,7 @@ export default function ChatPage() {
     const update = (fn: (message: SavedMessage) => SavedMessage) =>
       setMessages(previous => previous.map(m => m.id === assistantId ? fn(m) : m));
     try {
-      await streamChat({ message: text, model, conversation_id: key, ...(!key && project ? {project_id: project} : {}), use_knowledge_base: mode==="knowledge", mode, temperature, reasoning: reasoning && mode!=="agent" }, event => {
+      await streamChat({ message: text, model, conversation_id: key, ...(!key && project ? {project_id: project} : {}), use_knowledge_base: mode==="knowledge", mode, temperature, reasoning: reasoning && mode!=="agent", document_ids: attachedDocs.map(doc => doc.document_id) }, event => {
         if (event.type === "meta" && event.conversation_id) {
           accepted = true;
           key = event.conversation_id; setActive(key);
@@ -156,7 +209,7 @@ export default function ChatPage() {
     </div>}
     <section className="chat">
       <header className="work-header">
-        <button aria-label="新开对话" disabled={busy} onClick={()=>{setActive(null);setMessages([]);setError("");}}>✎</button>
+        <button aria-label="新开对话" disabled={busy} onClick={()=>{setActive(null);setMessages([]);setAttachedDocs([]);setStagedFiles([]);setDocTitle("");setError("");}}>✎</button>
         <div><strong>{conversations.find(c=>c.conversation_id===active)?.title || "新对话"}</strong><small>{!active && `项目：${project ? projects.find(p=>p.project_id===project)?.name || project : "无项目"} · `}AI 生成可能有误，请核实</small></div>
         <details className="work-settings"><summary aria-label="对话设置">···</summary><div className="settings-popover">      <div className="chat-toolbar">
         <label>本地模型 <select aria-label="本地模型" value={model} disabled={busy} onChange={e => setModel(e.target.value)}>
@@ -183,19 +236,41 @@ export default function ChatPage() {
       </div>
       {steps.length>0 && <details open className="run-panel"><summary>执行过程 · {steps.length} 个事件</summary>{steps.map(step=><div key={step.seq}><strong>{step.kind}</strong><pre>{JSON.stringify(step.data,null,2)}</pre></div>)}</details>}
       <div className="composer">
+        {stagedFiles.length > 0 && <div className="attach-tray">
+          <div className="attach-files">
+            <strong>待上传 {stagedFiles.length} 个文件</strong>
+            <span>{stagedFiles.slice(0, 3).map(file => file.name).join("、")}{stagedFiles.length > 3 ? " 等" : ""}</span>
+          </div>
+          {stagedFiles.length > 1 && <label><input type="checkbox" checked={mergeDocs} disabled={uploadingDocs} onChange={e => setMergeDocs(e.target.checked)} /> 合并为一本书</label>}
+          {stagedFiles.length > 1 && mergeDocs && <input aria-label="书名" placeholder="书名（可选）" value={docTitle} maxLength={200} disabled={uploadingDocs} onChange={e => setDocTitle(e.target.value)} />}
+          <div className="attach-actions">
+            <button type="button" disabled={uploadingDocs} onClick={() => void uploadStaged()}>{uploadingDocs ? "上传中…" : "上传并索引"}</button>
+            <button type="button" disabled={uploadingDocs} onClick={cancelStaged}>取消</button>
+          </div>
+        </div>}
+        {attachedDocs.length > 0 && <div className="attached-docs">
+          <span className="attached-label">本次资料</span>
+          {attachedDocs.map(doc => <span key={doc.document_id} className={`doc-chip ${doc.status}`} title={doc.error || doc.title}>
+            {doc.title} · {docStatuses[doc.status] || doc.status}{doc.status === "indexing" ? ` ${doc.indexed_chunks}/${doc.chunk_count}` : ""}
+            <button type="button" aria-label={`移除${doc.title}`} disabled={busy} onClick={() => removeAttachment(doc.document_id)}>×</button>
+          </span>)}
+        </div>}
         <div className="composer-box">
           <textarea aria-label="消息" value={input} disabled={busy} onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
             placeholder="发消息… / 切换工作模式" rows={2} />
           <div className="composer-bar">
+            <input ref={fileInput} className="hidden-file" type="file" multiple accept=".md,.markdown,.txt" disabled={busy || uploadingDocs} onChange={e => { stageFiles(e.target.files); e.target.value = ""; }} />
+            <button type="button" className="chip" disabled={busy || uploadingDocs} onClick={() => fileInput.current?.click()}>＋ 资料</button>
             <span className="chip solid">本地电脑</span>
             <button type="button" className="chip" aria-pressed={reasoning} disabled={busy||mode==="agent"} onClick={()=>setReasoning(v=>!v)}>{reasoning?"深度思考":"快速回答"}</button>
             <select aria-label="输入区工作模式" value={mode} onChange={e=>setMode(e.target.value as typeof mode)}><option value="chat">自由对话</option><option value="knowledge">知识库问答</option><option value="agent">Agent 工具</option></select>
+            {docsIndexing && <span className="chip warning">资料索引中</span>}
             <span className="chip">按需确认 · 只读工具</span>
             <span className="composer-spacer" />
             <span className="composer-model">{model || "暂无模型"}</span>
             {busy ? <button className="send" onClick={() => controller.current?.abort()}>停止</button>
-              : <button className="send" disabled={!input.trim() || !model} onClick={() => void send()}>发送</button>}
+              : <button className="send" disabled={!input.trim() || !model || uploadingDocs || stagedFiles.length > 0 || (mode === "knowledge" && docsIndexing)} onClick={() => void send()}>发送</button>}
           </div>
         </div>
       </div>
@@ -208,6 +283,7 @@ export default function ChatPage() {
         <p className="summary-title">{conversations.find(c=>c.conversation_id===active)?.title || "新对话"}</p>
         <p className="summary-sub">{messages.length} 条消息 · {mode==="chat"?"自由对话":mode==="knowledge"?"知识库问答":"Agent 工具"}</p>
         <p className="summary-sub">模型 {model || "—"}</p>
+        <p className="summary-sub">资料 {attachedDocs.length ? attachedDocs.map(doc => doc.title).join("、") : "未附加（检索全部知识库）"}</p>
       </div>
       <div className="summary-block">
         <h3>最近执行</h3>

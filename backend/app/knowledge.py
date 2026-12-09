@@ -6,7 +6,7 @@ import re
 import uuid
 from pathlib import Path
 
-from app.ingest.chunker import chunk_markdown
+from app.ingest.segments import chunk_segments, segment_document
 
 
 class KnowledgeService:
@@ -36,33 +36,125 @@ class KnowledgeService:
         except asyncio.CancelledError:
             pass
 
-    async def ingest(self, filename: str, data: bytes):
+    def _validate_file(self, filename: str, data: bytes) -> None:
         if Path(filename).suffix.lower() not in {".md", ".markdown", ".txt"}:
             raise ValueError("Only Markdown and TXT files are supported")
-        if not data or len(data) > 4 * 1024 * 1024:
-            raise ValueError("Document must be nonempty and smaller than 4 MB")
-        text = data.decode("utf-8-sig")
-        if not text.strip() or "\x00" in text:
-            raise ValueError("Invalid text document")
-        if self.queue.full():
-            raise ValueError("Index queue full; wait for current documents")
-        digest = hashlib.sha256(data).hexdigest()
+        if not data or len(data) > self.settings.max_document_bytes:
+            raise ValueError("Document must be nonempty and within the configured size limit")
+
+    def _duplicate(self, digest: str) -> dict | None:
         for doc in self.repo.list_all():
             if doc["content_hash"] == digest:
                 return doc
-        key = uuid.uuid4().hex
-        chunks = chunk_markdown(
+        return None
+
+    async def ingest(self, filename: str, data: bytes, *, title=None, segment_pattern=None):
+        self._validate_file(filename, data)
+        text = data.decode("utf-8-sig")
+        if not text.strip() or "\x00" in text:
+            raise ValueError("Invalid text document")
+        digest = hashlib.sha256(data).hexdigest()
+        existing = self._duplicate(digest)
+        if existing:
+            return existing
+        name = Path(filename).name
+        return await self._store_text(
             text,
+            filename=name,
+            digest=digest,
+            source_names=[name],
+            title=title,
+            segment_pattern=segment_pattern,
+        )
+
+    async def ingest_batch(
+        self,
+        files: list[tuple[str, bytes]],
+        *,
+        title: str | None = None,
+        segment_pattern: str | None = None,
+    ):
+        """Merge several uploaded files into one logical document.
+
+        Each file becomes a Markdown heading, so the filename is also the
+        segment title used by summaries and citations.
+        """
+        if not files:
+            raise ValueError("No documents selected")
+        if self.queue.full():
+            raise ValueError("Index queue full; wait for current documents")
+        limit = self.settings.max_document_bytes
+        names: list[str] = []
+        parts: list[str] = []
+        total = 0
+        for filename, data in files:
+            self._validate_file(filename, data)
+            text = data.decode("utf-8-sig")
+            if not text.strip() or "\x00" in text:
+                raise ValueError("Invalid text document")
+            total += len(data)
+            if total > limit:
+                raise ValueError("Combined document exceeds the configured size limit")
+            name = Path(filename).name
+            stem = " ".join(Path(name).stem.split())[:200] or "document"
+            names.append(name)
+            parts.append(f"# {stem}\n\n{text.strip()}\n\n")
+        combined = "".join(parts)
+        if len(combined.encode("utf-8")) > limit:
+            raise ValueError("Combined document exceeds the configured size limit")
+        digest = hashlib.sha256(combined.encode("utf-8")).hexdigest()
+        existing = self._duplicate(digest)
+        if existing:
+            return existing
+        return await self._store_text(
+            combined,
+            filename=names[0],
+            digest=digest,
+            source_names=names,
+            title=title or Path(names[0]).stem,
+            segment_pattern=segment_pattern,
+        )
+
+    async def _store_text(
+        self,
+        text: str,
+        *,
+        filename: str,
+        digest: str,
+        source_names: list[str],
+        title: str | None,
+        segment_pattern: str | None,
+    ):
+        if self.queue.full():
+            raise ValueError("Index queue full; wait for current documents")
+        key = uuid.uuid4().hex
+        segments = segment_document(text, document_id=key, pattern=segment_pattern)
+        if not segments:
+            raise ValueError("Invalid text document")
+        chunks = chunk_segments(
+            segments,
             chunk_size=self.settings.chunk_size,
             overlap=self.settings.chunk_overlap,
             document_id=key,
         )
-        title = re.search(r"^#\s+(.+)$", text, re.M)
-        title = title[1][:200] if title else Path(filename).name[:200]
+        if not chunks:
+            raise ValueError("Invalid text document")
+        title = title.strip()[:200] if title and title.strip() else None
+        if not title:
+            match = re.search(r"^#\s+(.+)$", text, re.M)
+            title = match[1][:200] if match else Path(filename).name[:200]
         path = self.files / (key + ".md")
         path.write_text(text)
         self.repo.add(
-            key, title, Path(filename).name, hashlib.sha256(data).hexdigest(), len(data), chunks
+            key,
+            title,
+            filename,
+            digest,
+            len(text.encode("utf-8")),
+            segments,
+            chunks,
+            char_count=len(text),
+            source_names=source_names,
         )
         await self.queue.put(key)
         return self.repo.get(key)
@@ -75,7 +167,7 @@ class KnowledgeService:
             raise ValueError("Document is already queued or indexing")
         if self.queue.full():
             raise ValueError("Index queue full")
-        self.repo.status(key, "pending")
+        self.repo.status(key, "pending", 0)
         await self.queue.put(key)
 
     async def _work(self):
@@ -83,23 +175,29 @@ class KnowledgeService:
             key = await self.queue.get()
             try:
                 async with self.operation:
-                    if not self.repo.get(key):
+                    doc = self.repo.get(key)
+                    if not doc:
                         continue
                     chunks = self.repo.chunks(key)
-                    self.repo.status(key, "indexing")
-                    vectors = []
-                    for start in range(0, len(chunks), 8):
-                        result = await self.embedding.aembed(
-                            [c["text"] for c in chunks[start : start + 8]]
-                        )
-                        if len(result) != len(chunks[start : start + 8]):
+                    indexed = min(int(doc.get("indexed_chunks") or 0), len(chunks))
+                    self.repo.status(key, "indexing", indexed)
+                    if indexed == 0:
+                        # Reindex starts from zero; a resumed run keeps prior batches.
+                        await self.store.delete_document(key)
+                    for start in range(indexed, len(chunks), 8):
+                        batch = chunks[start : start + 8]
+                        vectors = await self.embedding.aembed([c["text"] for c in batch])
+                        if len(vectors) != len(batch):
                             raise ValueError("Embedding count mismatch")
-                        vectors.extend(result)
-                        self.repo.status(key, "indexing", len(vectors))
-                    await self.store.upsert(document_id=key, chunks=chunks, vectors=vectors)
+                        await self.store.append(
+                            document_id=key, chunks=batch, vectors=vectors
+                        )
+                        self.repo.status(key, "indexing", start + len(batch))
                     self.repo.status(key, "ready", len(chunks))
             except asyncio.CancelledError:
-                self.repo.status(key, "pending")
+                doc = self.repo.get(key)
+                progress = int(doc["indexed_chunks"] or 0) if doc else 0
+                self.repo.status(key, "pending", progress)
                 raise
             except Exception:
                 self.repo.status(
@@ -128,14 +226,57 @@ class KnowledgeService:
             "chunks": self.repo.chunks(key),
         }
 
-    async def search(self, query: str, top_k=6):
-        if not self.repo.ready_ids():
+    def preview_page(self, key: str, offset: int = 0, limit: int = 20):
+        doc = self.repo.get(key)
+        if not doc:
+            raise KeyError(key)
+        offset = max(0, offset)
+        limit = max(1, min(limit, 100))
+        return {
+            "document": doc,
+            "segments": self.repo.segments(key),
+            "chunks": self.repo.chunks_page(key, offset, limit),
+            "offset": offset,
+            "limit": limit,
+            "chunk_total": self.repo.chunk_count(key),
+        }
+
+    def chunk_window(self, key: str, chunk_id: str):
+        doc = self.repo.get(key)
+        if not doc:
+            raise KeyError(key)
+        chunk = self.repo.chunk(key, chunk_id)
+        if not chunk:
+            raise KeyError(chunk_id)
+        order = chunk["order"]
+        segment = (
+            self.repo.segment(key, chunk["segment_id"])
+            if chunk.get("segment_id")
+            else None
+        )
+        return {
+            "document": doc,
+            "segment": segment,
+            "segments": self.repo.segments(key),
+            "chunks": self.repo.chunks_window(key, max(0, order - 2), order + 2),
+            "chunk_total": self.repo.chunk_count(key),
+            "target_chunk_id": chunk_id,
+        }
+
+    async def search(self, query: str, top_k=6, document_ids: list[str] | None = None):
+        ready = self.repo.ready_ids()
+        if document_ids is not None:
+            allowed = set(document_ids)
+            ready = [key for key in ready if key in allowed]
+        if not ready:
             return []
         vector = (await self.embedding.aembed([query]))[0]
         semantic = await self.store.search(
-            vector, top_k=top_k * 3, accessible_document_ids=self.repo.ready_ids()
+            vector, top_k=top_k * 3, accessible_document_ids=ready
         )
-        lexical = self.repo.lexical(query, top_k * 3)
+        lexical = self.repo.lexical(
+            query, top_k * 3, document_ids=ready if document_ids is not None else None
+        )
         scores = {}
         for rows in (semantic, lexical):
             for rank, row in enumerate(rows):

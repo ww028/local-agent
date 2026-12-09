@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     lancedb_dir: Path = Path("data/lancedb")
     chunk_size: int = Field(default=600, ge=1)
     chunk_overlap: int = Field(default=120, ge=0)
+    max_document_bytes: int = Field(default=32 * 1024 * 1024, ge=1024, le=64 * 1024 * 1024)
     terminal_workspace: Path = ROOT
     top_k: int = Field(default=6, ge=1, le=20)
 

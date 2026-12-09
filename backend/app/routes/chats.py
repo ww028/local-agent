@@ -31,6 +31,15 @@ async def get_chat(key: str, request: Request) -> dict:
     if not conversation:
         raise HTTPException(404, "Conversation not found.")
     conversation["project_id"] = request.app.state.memories.conversation_project(key)
+    document_ids = conversation.get("document_ids") or []
+    conversation["documents"] = [
+        document
+        for document in (
+            request.app.state.knowledge.repo.get(document_id)
+            for document_id in document_ids
+        )
+        if document
+    ]
     messages = repo.messages(key)
     for message in messages:
         message["memory_refs"] = request.app.state.memories.references(
@@ -137,6 +146,19 @@ async def stream_chat(request: Request, body: ChatRequest) -> StreamingResponse:
                 state.memories.require_project(project)
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
+        scope_documents = None
+        if body.document_ids is not None:
+            requested_documents = list(dict.fromkeys(body.document_ids))
+            for document_id in requested_documents:
+                if not state.knowledge.repo.get(document_id):
+                    raise HTTPException(404, "Document not found.")
+            if key:
+                scope_documents = repo.set_documents(key, requested_documents)
+            else:
+                scope_documents = requested_documents
+        elif key:
+            scope_documents = repo.document_ids(key)
+        search_scope = scope_documents or None
         model = body.model or state.settings.llm_model
         if body.reasoning and body.mode == "agent":
             raise HTTPException(
@@ -149,7 +171,9 @@ async def stream_chat(request: Request, body: ChatRequest) -> StreamingResponse:
         grounded = text
         if body.use_knowledge_base or body.mode == "knowledge":
             try:
-                chunks = await state.knowledge.search(text, min(body.top_k or 4, 6))
+                chunks = await state.knowledge.search(
+                    text, min(body.top_k or 4, 6), document_ids=search_scope
+                )
             except Exception as exc:
                 raise HTTPException(
                     503, "Knowledge search unavailable; check indexing and embedding model"
@@ -176,7 +200,9 @@ async def stream_chat(request: Request, body: ChatRequest) -> StreamingResponse:
             ]
             if not citations:
                 raise HTTPException(
-                    409, "No indexed evidence available. Import documents or use chat mode."
+                    409,
+                    "No indexed evidence available. Wait for attached documents to finish "
+                    "indexing, import documents, or use chat mode.",
                 )
             evidence = "\n\n".join(
                 f"[{i + 1}] {c['document_title']} / {c['heading']}\n{c['snippet']}"
@@ -220,7 +246,7 @@ async def stream_chat(request: Request, body: ChatRequest) -> StreamingResponse:
         except ModelError as exc:
             raise HTTPException(503, str(exc)) from exc
         if not key:
-            key = repo.create_conversation(text[:60])
+            key = repo.create_conversation(text[:60], document_ids=scope_documents or [])
             state.memories.bind(key, project)
         message_id = repo.start_turn(key, text, model)
         memory_ids = [m["memory_id"] for m in memories]
@@ -261,7 +287,11 @@ async def stream_chat(request: Request, body: ChatRequest) -> StreamingResponse:
             if citations:
                 yield event("citation", citations=citations)
             if run_id:
-                async with aclosing(state.agent.run(run_id, messages, model)) as stream:
+                async with aclosing(
+                    state.agent.run(
+                        run_id, messages, model, document_ids=search_scope
+                    )
+                ) as stream:
                     async for item in stream:
                         if await request.is_disconnected():
                             return

@@ -92,7 +92,7 @@ class Tools:
             for name, schema in self.schemas.items()
         ]
 
-    async def run(self, name, arguments):
+    async def run(self, name, arguments, *, document_ids=None):
         if name not in self.schemas:
             raise ValueError("Unknown tool")
         args = self.schemas[name].model_validate(arguments)
@@ -105,7 +105,13 @@ class Tools:
         if name == "calculator":
             return {"result": calculate(args.expression)}
         if name == "search_knowledge":
-            return {"chunks": await self.knowledge.search(args.query, args.top_k)}
+            if document_ids is None:
+                chunks = await self.knowledge.search(args.query, args.top_k)
+            else:
+                chunks = await self.knowledge.search(
+                    args.query, args.top_k, document_ids=document_ids
+                )
+            return {"chunks": chunks}
         doc = self.knowledge.preview(args.document_id)
         if args.chunk_id is None:
             content = doc["content"]
