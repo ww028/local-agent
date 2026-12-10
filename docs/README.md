@@ -19,7 +19,7 @@ local-agent 是单人单机、本地优先的 RAG + Agent 工作台。项目希�
 ## 专题设计
 
 - [总方案](product-plan.md)、[知识库](knowledge-design.md)、[Agent](agent-design.md)。
-- [超长文档分层摘要与全书问答](long-document-design.md)（设计稿，尚未实现）。
+- [超长文档分层摘要与全书问答](long-document-design.md)（批次1已实现：32MB 导入、分段分页、会话范围检索与断点续跑；分层摘要与全书问答未实现）。
 - [工作台](workbench-design.md)、[内容渲染](rendering-design.md)。
 - [浏览器读取实现与验收](browser-reader-implementation.md)、[扩展安装](../browser-extension/README.md)。
 - [后台任务](background-jobs-design.md)。
