@@ -1,0 +1,257 @@
+<div align="center">
+
+<img src="docs/assets/wordmark.svg" width="390" alt="local-agent" />
+
+<p><strong>A local-first, open-source agent workbench that runs without cloud APIs at runtime</strong></p>
+
+<p>Chat · Markdown knowledge bases · Sourced answers · Controlled tool execution<br />All running on your own computer.</p>
+
+<p>
+  <img src="docs/assets/badge-alpha.svg" height="22" alt="Developer Alpha" />
+  <img src="docs/assets/badge-license.svg" height="22" alt="MIT License" />
+  <img src="docs/assets/badge-local.svg" height="22" alt="Local-first" />
+</p>
+
+<p>
+  <a href="#quick-start"><kbd>Quick start</kbd></a>
+  &nbsp;
+  <a href="#capabilities"><kbd>Capabilities</kbd></a>
+  &nbsp;
+  <a href="#architecture"><kbd>Architecture</kbd></a>
+  &nbsp;
+  <a href="README.md"><kbd>中文</kbd></a>
+  &nbsp;
+  <a href="README.html"><kbd>HTML edition</kbd></a>
+</p>
+
+</div>
+
+> **Developer Alpha**: the current focus is local chat, Markdown/TXT knowledge bases, and traceable citations.
+> The AI terminal, browser reader, and material precheck are experimental; existing tests do not mean every
+> natural-language command is reliable or safe. See the [Alpha→Beta quality plan](docs/alpha-beta-quality.md)
+> for release gates.
+
+## Why
+
+Model inference, conversations, knowledge bases, and tool execution all stay on your machine.
+Answers include citations that jump back to the source, and execution records are kept separate from
+model explanations. There is no cloud API, telemetry, or contribution-rate collection.
+
+The first release is a single-user, single-machine developer product, not a multi-user production service.
+
+## Capabilities
+
+| Module | Capability | Status |
+| --- | --- | --- |
+| Chat | Local models, streaming answers, stop generation, SQLite restore | Available |
+| Knowledge base | Markdown/TXT import (32 MB per file by default, multiple files merged into one book), structure-aware chunking, resumable indexing, paginated preview, citation jump-back | Available |
+| Citation Q&A | LanceDB vectors + SQLite FTS5 Chinese bigram recall, RRF fusion; citations persist with history | Available |
+| Project memory | Project boundaries, human confirmation, version replacement, up to 6 recalled items | Available |
+| Agent | Knowledge search, document reading, controlled arithmetic; persisted tool events | Available |
+| Task center | Durable queue, cancellation, explicit retry, restart recovery | Available |
+| Experience | Question outline, context usage, Markdown export, math/table/code rendering | Available |
+| AI terminal | Natural-language command generation, side-effect checks, `y`/`n` approval, session transcript | Experimental |
+| Browser reader | Read-only extension, one-time pairing, background reconnect, per-site permission | Experimental |
+| Material precheck | Four-step workflow, rule citations, checkpoint resume, human confirmation | Experimental |
+
+## Quick start
+
+Prerequisites: Python 3.11–3.14, Node 20.19+ / 22.12+, and official Ollama.
+Downloading dependencies and weights requires network; after installation, application requests stay local.
+
+**1. Install**
+
+```bash
+git clone https://github.com/ww028/local-agent.git
+cd local-agent
+cp .env.example .env
+bash scripts/setup.sh
+```
+
+**2. Start the model service**
+
+```bash
+# Terminal 1: local only, cloud disabled
+bash scripts/ollama.sh serve
+```
+
+**3. Download models and start the workbench**
+
+```bash
+# Terminal 2: download on first run; skip if already present
+bash scripts/ollama.sh pull qwen3:14b
+bash scripts/ollama.sh pull bge-m3
+bash scripts/start.sh
+```
+
+Open **http://127.0.0.1:8000/**. Select `qwen3:14b` and choose free chat, knowledge Q&A, or Agent tools.
+
+First run:
+
+1. Import `examples/sample-knowledge.md` and ask about design principles in knowledge mode.
+2. In Agent mode, ask “use the calculation tool to compute (73*4)+8/2” and expand the execution record.
+3. Open **Material Precheck · Experimental** and run the default synthetic material through a workflow.
+
+> Chat and task-center tools are read-only; use the separately confirmed AI terminal when you need a shell.
+
+## Architecture
+
+| Layer | Implementation |
+| --- | --- |
+| Web | React / TypeScript / Vite |
+| API | FastAPI / Pydantic / HTTPX |
+| Inference | Local Ollama chat and embeddings |
+| Business data | SQLite: conversations, documents, chunks, task queue, run events, projects and memory; precheck workflows use a separate SQLite file |
+| Retrieval copy | LanceDB dense vectors + SQLite FTS5 |
+
+## Deep dive
+
+<details>
+<summary><strong>Projects &amp; long-term memory</strong> · project boundary, human confirmation, versioning</summary>
+
+The **Project Memory** page manages projects and long-term memory. A project is also the memory boundary
+for new conversations: after selecting a project, new conversations bind to it; existing conversations
+cannot switch projects in place.
+
+Memories are divided into personal preferences, project rules, confirmed decisions, current progress,
+and conversation summaries. Manually saved records take effect immediately; model-extracted candidates
+must be confirmed by a human, and unconfirmed candidates are not recalled. During chat, only active
+memories that match the current question and have not expired are recalled, up to 6 items, subject to
+the context budget.
+
+Editing the same topic creates a new version that replaces the old one; deleting a project unbinds
+conversations but keeps the original conversations. Memory is not execution evidence or operation
+authorization; each item is limited to about 800 bytes.
+
+</details>
+
+<details>
+<summary><strong>Material precheck (experimental)</strong> · synthetic rules, four-step workflow, citations</summary>
+
+The **Material Precheck · Experimental** page includes a set of **synthetic** event-registration rules
+(campus meetup, community volunteering, public lecture) and splits a check into four steps:
+**extract → look up rules → validate → draft**.
+
+Step status, attempt counts, and workflow state are persisted in a separate local `precheck-workflows.db`.
+After a timeout, failure, or service restart, click “Resume from unfinished step” to continue without
+repeating completed steps.
+
+The draft lists each check status and rule IDs alongside the cited rule text and line numbers. Fields
+lacking evidence are marked “insufficient evidence” and block confirmation. Before confirming, you must
+check “I have reviewed the material and rule text”; only the local review result is recorded, and it does
+not mean the registration is approved.
+
+> This experiment always uses local `qwen3:14b`; the rules are replaceable synthetic samples, not a real
+> business review.
+
+</details>
+
+<details>
+<summary><strong>Browser reader (optional extension · experimental)</strong> · read-only, one-time pairing</summary>
+
+Install the [read-only extension](browser-extension/README.md) manually in a Chrome profile, pair it with
+the local service, grant per-site permission, and read visible text and controls in a new tab. You can
+explicitly hand the page to the local model for analysis.
+
+Pair once; afterwards it reconnects in the background, and daily use only requires entering a URL.
+Only the pairing origin/token hash is persisted; page content and analysis stay in memory only.
+The current extension is 0.2; upgrading from 0.1 requires reloading the extension and completing one
+pairing migration.
+
+No clicks, submissions, request headers, cookies, or browser storage are read. Visiting a web page uses
+the network; content is kept in memory for about 10 minutes and is not written to the database. Reusing
+real logged-in sessions still requires post-install acceptance.
+
+</details>
+
+<details>
+<summary><strong>Task center</strong> · durable queue, cancellation, retry</summary>
+
+Open **Task Center** from the navigation, enter an instruction, and submit. The task is persisted
+immediately in the local database and executed by an independent background worker. Refreshing,
+navigating away, or closing the page does not cancel the task.
+
+Queued/running tasks can be cancelled; failed/cancelled/interrupted tasks can be explicitly retried as a
+new task while the old record is retained. Queued tasks resume after a service restart; running tasks are
+marked interrupted and are never replayed automatically.
+
+For example, enter “which process is listening on port 8091” and **first check the box to allow read-only
+local diagnostics**. Diagnostics expose only TCP listener processes and basic system information, not
+arbitrary commands, process termination, or desktop control.
+
+</details>
+
+<details>
+<summary><strong>AI terminal (experimental)</strong> · generated commands, human approval, no sandbox</summary>
+
+Open **AI Terminal** to use the same single sidebar, central content, and right summary shell as the chat
+page; the main area keeps the monospace command/output feel. A fixed `❯` natural-language input sits at
+the bottom, and the right outline only navigates recently loaded tasks.
+
+Natural language input → AI generates actual commands/arguments or a complete shell script → backend
+checks the plan and side effects → observation queries with no detected writes or other side effects run
+automatically; other plans display their impact, and you type `y` to execute or `n` to cancel (inline
+buttons work too) → background execution → stdout/stderr, exit code, and explanation are appended.
+
+A single `y` means: allow execution with the current account, accept no OS sandbox, and accept the file
+modifications/network impact listed on screen. The approval binds to the complete command (hash) and is
+valid for 10 minutes; changed content must be re-generated. Cancellation only stops the process and does
+not roll back file changes.
+
+> **There is no OS sandbox or network firewall.** The initial cwd is restricted to the configured
+> workspace, but commands can access files and networks available to the current account. Inference stays
+> local at runtime, but approved commands may use the network — a different boundary from the model's
+> cloud ban. Do not authorize untrusted projects/scripts.
+
+The default workspace is this repository; set `TERMINAL_WORKSPACE` in the local `.env` to another trusted
+project. See the [terminal console design](docs/terminal-console-design.md) and
+[generative terminal design](docs/generative-terminal-design.md).
+
+</details>
+
+## Verification
+
+```bash
+cd backend
+.venv/bin/python -m pytest -q
+.venv/bin/ruff check app tests
+cd ../frontend
+npm test
+npm run build
+cd ../browser-extension
+npm test
+```
+
+Additional real local tests: `scripts/smoke-local.py`; mock tests are not real inference.
+Repository source check: `python scripts/check-public.py`; it is an auxiliary check, not a complete secret scan.
+
+## Boundaries
+
+- The first release does not support PDF/OCR, image understanding, web search, enterprise connectors, or multi-user login, and does not claim to fit hundreds of thousands of characters into one context.
+- Long-document batch 1 supports 32 MB import, paginated preview, conversation-scoped retrieval, and resumable indexing; hierarchical summaries and whole-book Q&A are not implemented.
+- Agent tools are read-only; the AI terminal can execute commands after human confirmation and access files and networks available to the current account, with no OS sandbox.
+- Material precheck is an experimental workflow with synthetic rules; project memory recalls only active items within budget.
+- Single backend worker, no enterprise auth/audit/high availability, not exposed to the public internet; physical network isolation, long-running stress, and full security audits are not certified.
+
+## Docs
+
+| Document | Content | Type |
+| --- | --- | --- |
+| [Product plan](docs/product-plan.md) | Positioning, delivery boundaries, module order | Design |
+| [Knowledge base](docs/knowledge-design.md) | Import, chunking, hybrid retrieval, citations | Design |
+| [Long documents](docs/long-document-design.md) | 32 MB import, pagination, conversation scope; summaries not implemented | Design |
+| [Agent](docs/agent-design.md) | Tool registry, loop, budgets, events | Design |
+| [Browser reader](docs/browser-reader-implementation.md) | Extension pairing, read boundaries, acceptance | Implementation / acceptance |
+| [Background jobs](docs/background-jobs-design.md) | Queue, worker, cancellation, retry | Design |
+| [Terminal](docs/terminal-console-design.md) / [Generative terminal](docs/generative-terminal-design.md) | Session console and command generation | Design |
+| [Setup](docs/setup.md) | Environment, models, data, ports | Guide |
+| [Acceptance](docs/product-acceptance.md) | Automated tests, real inference, browser acceptance | Acceptance |
+
+More: [documentation navigation](docs/README.md), [evolution history](docs/evolution.md),
+[problem & decision log](docs/problem-log.md).
+
+## Open source
+
+Source is [MIT](LICENSE); model licenses are in [models.md](docs/models.md). Weights, private materials,
+`.env`, runtime databases, and caches are not committed. Contribution rules are in
+[CONTRIBUTING.md](CONTRIBUTING.md).
