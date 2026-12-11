@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import PrecheckWorkflow from "./PrecheckWorkflow";
+import { Alert, Button, Collapse, Input, Modal, Select, Table, Tag, Typography } from "antd";
+import PrecheckWorkflow, { revealRule } from "./PrecheckWorkflow";
 import "./precheck.css";
 
 type Item = { field: string; status: string; rule_ids: string[] };
@@ -16,7 +17,54 @@ const SAMPLE_RULES = JSON.stringify([
   { id: "R2", field: "联系人邮箱", required: true, scope: "student" },
 ], null, 2);
 
+function FullRulesDialog({ onClose }: { onClose: () => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const request = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch("/api/precheck/workflows/rules", { signal: request.signal });
+        if (!response.ok || !response.headers.get("content-type")?.startsWith("text/plain")) throw new Error("规则全文不可用");
+        const content = await response.text();
+        if (!request.signal.aborted) setText(content);
+      } catch {
+        if (!request.signal.aborted) setFailed(true);
+      }
+    }
+    void load();
+    return () => request.abort();
+  }, []);
+
+  return (
+    <Modal
+      open
+      title="完整规则"
+      onCancel={onClose}
+      onOk={onClose}
+      okText="关闭"
+      cancelButtonProps={{ style: { display: "none" } }}
+      width={760}
+      styles={{ body: { maxHeight: "70vh", overflow: "auto" } }}
+      destroyOnClose
+    >
+      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+        这里是当前内置规则全文。核对已生成的草稿时，以该任务保存的引用为准。
+      </Typography.Paragraph>
+      {failed ? <Alert type="error" showIcon message="暂时无法读取规则全文，请关闭后重试。" />
+        : text === null ? <Typography.Text type="secondary">正在读取规则全文…</Typography.Text>
+          : <pre className="precheck-rules-pre">{text.split(/\r?\n/).map((line, i) => (
+            <span className="precheck-rule-line" key={i}>
+              <span className="precheck-rule-number" aria-hidden="true">{i + 1}</span><span>{line || " "}</span>
+            </span>
+          ))}</pre>}
+    </Modal>
+  );
+}
+
 export default function PrecheckPage() {
+  const [showRules, setShowRules] = useState(false);
   const [material, setMaterial] = useState("申请人：小林\n联系人邮箱：");
   const [applicant, setApplicant] = useState("student");
   const [rules, setRules] = useState(SAMPLE_RULES);
@@ -42,8 +90,8 @@ export default function PrecheckPage() {
     setStatus("已取消，未生成草稿。");
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit(event?: FormEvent) {
+    event?.preventDefault();
     if (current.current) return;
     setResult(null);
     let parsed: unknown;
@@ -91,62 +139,105 @@ export default function PrecheckPage() {
 
   return (
     <section className="precheck-page">
-      <header><h1>材料预审 · 实验</h1><p>即时预审不保存；下方工作流会在本机保存材料和草稿，仅供实验，不会提交。</p></header>
-      <PrecheckWorkflow />
-      <h2>即时预审（前几周对照）</h2>
-      <form onSubmit={submit}>
-        <label htmlFor="precheck-material">申请材料（纯文本）</label>
-        <textarea id="precheck-material" value={material} rows={4} maxLength={4000} required disabled={pending} onChange={(e) => setMaterial(e.target.value)} />
-        <label htmlFor="precheck-applicant">报名人类型</label>
-        <select id="precheck-applicant" value={applicant} disabled={pending} onChange={(e) => setApplicant(e.target.value)}>
-          <option value="student">学生</option><option value="staff">工作人员</option>
-        </select>
-        <label htmlFor="precheck-event">规则来源</label>
-        <select id="precheck-event" value={eventType} disabled={pending} onChange={(e) => setEventType(e.target.value)}>
-          <option value="campus">规则库 · 校园交流会</option>
-          <option value="community">规则库 · 社区志愿活动</option>
-          <option value="lecture">规则库 · 公开讲座</option>
-          <option value="manual">手填规则（第 2 周对照）</option>
-        </select>
-        {eventType === "manual" && <>
-          <label htmlFor="precheck-rules">规则（JSON）</label>
-          <textarea id="precheck-rules" value={rules} rows={8} spellCheck={false} disabled={pending} onChange={(e) => setRules(e.target.value)} />
-        </>}
-        <div className="precheck-actions">
-          <button type="submit" disabled={pending}>开始预审</button>
-          <button type="button" disabled={!pending} onClick={cancel}>取消</button>
-        </div>
-      </form>
-      <section className="precheck-result" aria-label="执行结果">
-        <p role="status">{status}</p>
-        {result && <>
-          <h2>待人工核对的草稿</h2>
-          <p>已查询 {result.tool.rules.length} 条适用规则。</p>
-          <table>
-            <thead><tr><th scope="col">检查项</th><th scope="col">状态</th><th scope="col">依据</th></tr></thead>
-            <tbody>{result.draft.map((item) => <tr key={item.field}>
-              <td>{item.field}</td>
-              <td>{result.retrieval?.incomplete_fields.includes(item.field) ? "依据不全 · 需人工核对" : item.status}</td>
-              <td>{item.rule_ids.length === 0 ? "—" : result.retrieval ? item.rule_ids.map((id, i) => <span key={id}>
-                {i > 0 && "、"}<a href={`#precheck-source-${id}`} onClick={(e) => {
-                  e.preventDefault();
-                  const source = document.getElementById(`precheck-source-${id}`);
-                  source?.scrollIntoView({ block: "nearest" });
-                  source?.focus({ preventScroll: true });
-                }}>{id}</a>
-              </span>) : item.rule_ids.join("、")}</td>
-            </tr>)}</tbody>
-          </table>
-          {result.retrieval && <section aria-label="规则原文">
-            <h2>规则原文</h2>
-            {result.retrieval.evidence.length === 0 && <p>没有召回可引用的规则段落。</p>}
-            {result.retrieval.evidence.map((row) => <article key={row.id} id={`precheck-source-${row.id}`} tabIndex={-1}>
-              <p><strong>{row.id}</strong> · {result.retrieval?.source} · 第 {row.start_line === row.end_line ? `${row.start_line} 行` : `${row.start_line}–${row.end_line} 行`}</p>
-              <blockquote>{row.text}</blockquote>
-            </article>)}
-          </section>}
-        </>}
-      </section>
+      <div className="precheck-shell">
+        <header className="precheck-header">
+          <div>
+            <p className="precheck-eyebrow">LOCAL AGENT / 实验工作台</p>
+            <h1>材料预审</h1>
+            <p className="precheck-note">检查报名材料，对照规则原文，再由你确认草稿。</p>
+          </div>
+          <Tag className="precheck-local" color="green">仅本机处理</Tag>
+        </header>
+
+        <PrecheckWorkflow onViewRules={() => setShowRules(true)} />
+        {showRules && <FullRulesDialog onClose={() => setShowRules(false)} />}
+
+        <Collapse
+          className="precheck-legacy flat-collapse"
+          items={[{
+            key: "legacy",
+            label: "规则试跑（不保存）",
+            children: (
+              <>
+                <p className="precheck-note">用合成材料临时试跑内置规则，也可以选择「手填规则」。结果不保存，不会修改主工作流的规则。</p>
+                <div className="precheck-legacy-form">
+                  <label>申请材料（纯文本）
+                    <Input.TextArea value={material} maxLength={4000} required disabled={pending} autoSize={{ minRows: 3, maxRows: 8 }}
+                      onChange={e => setMaterial(e.target.value)} />
+                  </label>
+                  <label>报名人类型
+                    <Select value={applicant} disabled={pending} onChange={setApplicant} style={{ width: "100%" }}
+                      options={[{ value: "student", label: "学生" }, { value: "staff", label: "工作人员" }]} />
+                  </label>
+                  <label>规则来源
+                    <Select value={eventType} disabled={pending} onChange={setEventType} style={{ width: "100%" }}
+                      options={[
+                        { value: "campus", label: "规则库 · 校园交流会" },
+                        { value: "community", label: "规则库 · 社区志愿活动" },
+                        { value: "lecture", label: "规则库 · 公开讲座" },
+                        { value: "manual", label: "手填规则" },
+                      ]} />
+                  </label>
+                  {eventType === "manual" && (
+                    <label>规则（JSON）
+                      <Input.TextArea value={rules} spellCheck={false} disabled={pending} autoSize={{ minRows: 6, maxRows: 16 }}
+                        className="mono" onChange={e => setRules(e.target.value)} />
+                    </label>
+                  )}
+                  <div className="precheck-actions">
+                    <Button type="primary" disabled={pending} onClick={() => void submit()}>开始预审</Button>
+                    <Button disabled={!pending} onClick={cancel}>取消</Button>
+                  </div>
+                </div>
+
+                <section className="precheck-result" aria-label="执行结果">
+                  <p role="status" className="precheck-status">{status}</p>
+                  {result && <>
+                    <h2>待人工核对的草稿</h2>
+                    <p className="precheck-note">已查询 {result.tool.rules.length} 条适用规则。</p>
+                    <Table<Item>
+                      size="small"
+                      pagination={false}
+                      rowKey="field"
+                      dataSource={result.draft}
+                      columns={[
+                        { title: "检查项", dataIndex: "field" },
+                        {
+                          title: "状态",
+                          render: (_, item) => result.retrieval?.incomplete_fields.includes(item.field)
+                            ? <Tag color="orange">依据不全 · 需人工核对</Tag>
+                            : <Tag color={item.status === "齐全" ? "green" : "default"}>{item.status}</Tag>,
+                        },
+                        {
+                          title: "依据",
+                          render: (_, item) => item.rule_ids.length === 0 ? "—"
+                            : result.retrieval
+                              ? item.rule_ids.map((id, i) => <span key={id}>
+                                  {i > 0 && "、"}<a href={`#precheck-source-${id}`} onClick={e => revealRule(e, `precheck-source-${id}`)}>{id}</a>
+                                </span>)
+                              : item.rule_ids.join("、"),
+                        },
+                      ]}
+                    />
+                    {result.retrieval && (
+                      <section aria-label="规则原文">
+                        <h2>规则原文</h2>
+                        {result.retrieval.evidence.length === 0 && <p>没有召回可引用的规则段落。</p>}
+                        {result.retrieval.evidence.map(row => (
+                          <article className="precheck-source" key={row.id} id={`precheck-source-${row.id}`} tabIndex={-1}>
+                            <p><strong>{row.id}</strong> · {result.retrieval?.source} · 第 {row.start_line === row.end_line ? `${row.start_line} 行` : `${row.start_line}–${row.end_line} 行`}</p>
+                            <blockquote>{row.text}</blockquote>
+                          </article>
+                        ))}
+                      </section>
+                    )}
+                  </>}
+                </section>
+              </>
+            ),
+          }]}
+        />
+      </div>
     </section>
   );
 }

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Button } from "antd";
+import { CheckOutlined, CopyOutlined } from "@ant-design/icons";
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
@@ -15,7 +17,13 @@ export default function MessageBubble({ message }: { message: SavedMessage }) {
   const [copied,setCopied]=useState(false);
   return <article className={`bubble ${message.role}`}>
     <div className="message-label"><span>{message.role==="user"?"你":message.model||"助手"}</span>
-      <button onClick={()=>void navigator.clipboard.writeText(message.content).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),1500);}).catch(()=>setCopied(false))}>{copied?"已复制":"复制"}</button>
+      <Button
+        size="small"
+        type="text"
+        className="msg-copy"
+        icon={copied ? <CheckOutlined /> : <CopyOutlined />}
+        onClick={() => void navigator.clipboard.writeText(message.content).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),1500);}).catch(()=>setCopied(false))}
+      >{copied ? "已复制" : "复制"}</Button>
     </div>
     <ReactMarkdown skipHtml remarkPlugins={[remarkGfm,remarkMath]} rehypePlugins={[[rehypeKatex,{trust:false,maxExpand:1000}], [rehypeHighlight,{ignoreMissing:true}]]} components={{
       img:({alt})=><span>[图片未联网加载：{alt}]</span>,a:({children})=><span>{children}</span>,

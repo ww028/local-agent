@@ -1,13 +1,72 @@
-.precheck-page { height: 100%; overflow: auto; padding: 24px clamp(16px, 4vw, 44px); }
-.precheck-page h1 { font-size: 22px; margin: 0 0 8px; }
-.precheck-page h2 { font-size: 17px; }
-.precheck-page header p { color: #626b78; }
-.precheck-page form { display: grid; gap: 8px; max-width: 960px; }
-.precheck-page label { font-weight: 600; margin-top: 8px; }
-.precheck-page textarea, .precheck-page select { font: inherit; background: white; color: inherit; border: 1px solid #d7deea; border-radius: 8px; padding: 8px 10px; }
-.precheck-page textarea { width: 100%; resize: vertical; }
-.precheck-page select { width: fit-content; }
-.precheck-actions { display: flex; gap: 8px; margin-top: 6px; }
-.precheck-result { max-width: 960px; margin-top: 18px; border-top: 1px solid #eee; }
-.precheck-result table { width: 100%; border-collapse: collapse; }
-.precheck-result th, .precheck-result td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; }
+.precheck-page {
+  --pc-ink: #18242a;
+  --pc-muted: #526169;
+  --pc-line: #e5ebeb;
+  --pc-accent: #126863;
+  --pc-tint: #e8f6f2;
+  height: 100%;
+  overflow: auto;
+  color: var(--pc-ink);
+  background: #f7f9f8;
+  font-size: 14px;
+  line-height: 1.55;
+  container-type: inline-size;
+}
+.precheck-shell { max-width: 1280px; margin: auto; padding: 26px clamp(12px, 4vw, 46px) 34px; }
+.precheck-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--pc-line); }
+.precheck-page h1 { margin: 2px 0 4px; font-size: 29px; line-height: 1.25; letter-spacing: -.03em; }
+.precheck-page h2 { margin: 0; font-size: 16px; }
+.precheck-page h3 { margin: 0 0 8px; font-size: 13.5px; }
+.precheck-eyebrow { margin: 0; color: var(--pc-accent); font-weight: 700; font-size: 11px; letter-spacing: .1em; }
+.precheck-note { margin: 0; color: var(--pc-muted); font-size: 13px; }
+.precheck-local.ant-tag { display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; font-size: 12px; }
+.precheck-workspace, .precheck-review-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 28px; }
+.precheck-workspace { padding: 18px 0; }
+.precheck-page form { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.precheck-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.precheck-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; }
+.precheck-field-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; }
+.precheck-field-heading span { color: var(--pc-muted); font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 400; }
+.precheck-check.ant-checkbox-wrapper { font-size: 12.5px; color: var(--pc-muted); }
+.precheck-actions, .precheck-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.precheck-confirm { justify-content: space-between; }
+.precheck-progress, .precheck-evidence { min-width: 0; padding-left: 22px; border-left: 1px solid var(--pc-line); }
+.precheck-progress { display: flex; flex-direction: column; gap: 6px; }
+.precheck-status.ant-tag { margin: 0; font-size: 12px; }
+.step-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.step-title b { font-weight: 600; }
+.step-state { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px 8px; color: var(--pc-muted); font-size: 12px; font-weight: 400; }
+.step-state small { font-variant-numeric: tabular-nums; }
+.precheck-task { margin: 0; color: var(--pc-muted); font-size: 11px; overflow-wrap: anywhere; }
+.precheck-result { min-width: 0; }
+.precheck-review { border-bottom: 1px solid var(--pc-line); padding-bottom: 12px; }
+.precheck-review-title { margin-bottom: 12px; }
+.precheck-review-title p { margin: 3px 0 0; color: var(--pc-muted); font-size: 13px; }
+.precheck-citations { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.precheck-page a { color: var(--pc-accent); text-underline-offset: 3px; }
+.precheck-page a[aria-current] { font-weight: 700; }
+.precheck-review-grid .precheck-material-title { margin-top: 14px; }
+.precheck-material { margin: 0; padding: 8px 10px; background: #edf1f1; border-left: 2px solid #acbaba; white-space: pre-wrap; overflow-wrap: anywhere; }
+.precheck-source { padding: 6px 10px; border-left: 3px solid var(--pc-line); margin-bottom: 8px; scroll-margin-block: 16px; overflow-wrap: anywhere; }
+.precheck-source:is([data-selected='true'], :focus) { border-left-color: var(--pc-accent); background: var(--pc-tint); outline: 1px solid #a5d6ce; outline-offset: -1px; }
+.precheck-source p { display: flex; gap: 9px; flex-wrap: wrap; align-items: baseline; margin: 0; }
+.precheck-source strong { color: var(--pc-accent); }
+.precheck-source span { color: var(--pc-muted); font-size: 12px; }
+.precheck-source blockquote { margin: 4px 0 0; font-size: 13px; }
+.precheck-review-footer { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--pc-line); }
+.precheck-legacy.ant-collapse { margin-top: 14px; }
+.precheck-legacy-form { display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
+.precheck-legacy-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; }
+.precheck-section-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.precheck-rules-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; }
+.precheck-rule-line { display: grid; grid-template-columns: 3ch minmax(0, 1fr); gap: 10px; }
+.precheck-rule-number { color: var(--pc-muted); text-align: right; user-select: none; }
+@container (max-width: 710px) {
+  .precheck-workspace, .precheck-review-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .precheck-progress, .precheck-evidence { border-left: 0; padding: 12px 0 0; border-top: 1px solid var(--pc-line); }
+  .precheck-shell { padding-top: 20px; }
+}
+@container (max-width: 360px) {
+  .precheck-header { flex-wrap: wrap; }
+  .precheck-fields { grid-template-columns: minmax(0, 1fr); }
+}

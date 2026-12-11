@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Button, Checkbox, Descriptions, Input, Select, Spin, Table, Tag } from "antd";
 import "./rules.css";
 
 type Rule = { id: string; field: string; scope: string; requirement: string; exception_of: string | null; evidence: string[] };
@@ -19,6 +20,12 @@ const STATUS_LABEL: Record<string, string> = { extracting: "提取中", draft: "
 const ERRORS: Record<string, string> = { invalid_json: "输出不是完整 JSON", truncated: "输出超长被截断", model_error: "模型调用失败", timeout: "模型超时", invalid_exception: "例外引用不合法", invalid_target: "对账目标不合法", coverage_gap: "原文有段落未对账", evidence_mismatch: "对账与引用不一致", unknown_paragraph: "引用了不存在的段落", duplicate_id: "编号重复", invalid_text: "文本超限" };
 
 function pretty(value: unknown) { return JSON.stringify(value, null, 2); }
+function verdictColor(verdict?: string) {
+  if (!verdict) return "default";
+  if (verdict === "齐全" || verdict === "通过") return "green";
+  if (verdict === "无规则") return "default";
+  return "orange";
+}
 
 export default function RulesPage() {
   const [session, setSession] = useState<Session | null>(null);
@@ -164,15 +171,24 @@ export default function RulesPage() {
           <p className="rules-note">把 PRD 拆成可核对规则：模型只出草稿，人工确认后才成为可执行版本。</p>
         </div>
         <div className="rules-header-side">
-          <span className="rules-local">本机模型 {session?.model || "qwen3:14b"}</span>
-          {sessions.length > 0 && <select aria-label="历史任务" value={session?.id || ""} onChange={(e) => { const id = e.target.value; if (id) void run("读取任务", () => api(`/sessions/${id}`, undefined, "GET")); }}>
-            <option value="">历史任务（{sessions.length}）</option>
-            {sessions.map((row) => <option key={row.id} value={row.id}>{row.id.slice(0, 8)} · {STATUS_LABEL[row.status] || row.status}{row.latest_version ? ` · v${row.latest_version}` : ""}</option>)}
-          </select>}
+          <Tag color="green" className="rules-local">本机模型 {session?.model || "qwen3:14b"}</Tag>
+          {sessions.length > 0 && (
+            <Select
+              aria-label="历史任务"
+              value={session?.id || ""}
+              style={{ width: 260 }}
+              placeholder={`历史任务（${sessions.length}）`}
+              onChange={(id) => { if (id) void run("读取任务", () => api(`/sessions/${id}`, undefined, "GET")); }}
+              options={sessions.map(row => ({
+                value: row.id,
+                label: `${row.id.slice(0, 8)} · ${STATUS_LABEL[row.status] || row.status}${row.latest_version ? ` · v${row.latest_version}` : ""}`,
+              }))}
+            />
+          )}
         </div>
       </header>
 
-      {error && <p className="rules-warning" role="alert">{error}</p>}
+      {error && <Alert type="warning" showIcon closable message={error} onClose={() => setError("")} style={{ margin: "12px 0" }} />}
 
       <div className="rules-grid">
         <section className="rules-pane" aria-labelledby="rules-source-title">
@@ -180,14 +196,14 @@ export default function RulesPage() {
             <h2 id="rules-source-title">需求原文</h2>
             <span>{source.length} / 4000</span>
           </div>
-          <textarea rows={10} maxLength={4000} value={source} disabled={!!busy} onChange={(e) => setSource(e.target.value)} aria-label="需求原文" />
+          <Input.TextArea rows={10} maxLength={4000} value={source} disabled={!!busy} onChange={(e) => setSource(e.target.value)} aria-label="需求原文" />
           <div className="rules-actions">
-            <button className="rules-primary" disabled={!!busy || !source.trim()} onClick={() => void run("提取规则", () => api("/sessions", { source }))}>提取规则</button>
-            <button disabled={!!busy || !session || sourceChanged} onClick={() => session && void run("重新提取", () => api(`/sessions/${session.id}/reextract`))}>同原文再提取</button>
-            <button disabled={!!busy || !session || !sourceChanged} onClick={() => session && void run("更新原文", () => api(`/sessions/${session.id}/source`, { source }))}>保存新原文并重提取</button>
+            <Button type="primary" disabled={!!busy || !source.trim()} onClick={() => void run("提取规则", () => api("/sessions", { source }))}>提取规则</Button>
+            <Button disabled={!!busy || !session || sourceChanged} onClick={() => session && void run("重新提取", () => api(`/sessions/${session.id}/reextract`))}>同原文再提取</Button>
+            <Button disabled={!!busy || !session || !sourceChanged} onClick={() => session && void run("更新原文", () => api(`/sessions/${session.id}/source`, { source }))}>保存新原文并重提取</Button>
           </div>
           {sourceChanged && <p className="rules-hint">原文已修改：保存后会产生新修订，旧版本仍可执行，但需要重新确认。</p>}
-          {busy && <p className="rules-busy" role="status">{busy}… {elapsed}s（本机 14B 单次通常 8–30 秒）</p>}
+          {busy && <p className="rules-busy" role="status"><Spin size="small" /> {busy}… {elapsed}s（本机 14B 单次通常 8–30 秒）</p>}
           <h3 className="rules-sub">原文段落</h3>
           <ol className="rules-paragraphs">{paragraphList.map((row) => <li key={row.id}><b>{row.id}</b><span>{row.text}</span></li>)}</ol>
           <h3 className="rules-sub">修订记录</h3>
@@ -205,33 +221,89 @@ export default function RulesPage() {
           <div className="rules-pane-head">
             <h2 id="rules-draft-title">规则草稿</h2>
             <div className="rules-head-actions">
-              {draft && <button onClick={() => (jsonMode ? applyJson() : openJson())}>{jsonMode ? "应用 JSON" : "编辑 JSON"}</button>}
+              {draft && <Button size="small" onClick={() => (jsonMode ? applyJson() : openJson())}>{jsonMode ? "应用 JSON" : "编辑 JSON"}</Button>}
             </div>
           </div>
           {!draft && <p className="rules-hint">草稿尚未生成。模型结构不合格时也能看到失败原因，可改 JSON 后人工修订。</p>}
-          {draft && jsonMode && <textarea className="rules-json" rows={16} value={jsonText} onChange={(e) => setJsonText(e.target.value)} aria-label="规则 JSON" />}
+          {draft && jsonMode && (
+            <Input.TextArea className="rules-json mono" rows={16} value={jsonText} onChange={(e) => setJsonText(e.target.value)} aria-label="规则 JSON" />
+          )}
           {draft && !jsonMode && <>
-            <table className="rules-table"><thead><tr><th>编号</th><th>字段</th><th>范围</th><th>要求</th><th>例外</th><th>依据</th></tr></thead>
-              <tbody>{draft.rules.map((rule, index) => <tr key={rule.id}>
-                <td>{rule.id}</td>
-                <td>{rule.field}</td>
-                <td><select aria-label={`${rule.id} 范围`} value={rule.scope} onChange={(e) => patchRule(index, { scope: e.target.value })}>{(rule.scope === "all" ? ["all"] : ["student", "staff"]).map((scope) => <option key={scope} value={scope}>{SCOPES[scope]}</option>)}</select></td>
-                <td><select aria-label={`${rule.id} 要求`} value={rule.requirement} onChange={(e) => patchRule(index, { requirement: e.target.value })}><option value="required">必填</option><option value="optional">选填</option></select></td>
-                <td><select aria-label={`${rule.id} 例外`} value={rule.exception_of || ""} onChange={(e) => patchRule(index, { exception_of: e.target.value || null })}><option value="">无</option>{draft.rules.filter((r) => r.id !== rule.id && r.scope === "all" && r.field === rule.field).map((r) => <option key={r.id} value={r.id}>{r.id}</option>)}</select></td>
-                <td>{rule.evidence.join("、")}</td>
-              </tr>)}</tbody></table>
+            <Table<Rule>
+              size="small"
+              pagination={false}
+              rowKey="id"
+              className="rules-table rules-table--draft"
+              tableLayout="fixed"
+              dataSource={draft.rules}
+              columns={[
+                { title: "编号", dataIndex: "id", width: 40 },
+                { title: "字段", dataIndex: "field", width: 92 },
+                {
+                  title: "范围", width: 86,
+                  render: (_, rule, index) => (
+                    <Select
+                      aria-label={`${rule.id} 范围`}
+                      size="small"
+                      variant="borderless"
+                      value={rule.scope}
+                      style={{ width: 84 }}
+                      popupMatchSelectWidth={false}
+                      onChange={(value) => patchRule(index, { scope: value })}
+                      options={(rule.scope === "all" ? ["all"] : ["student", "staff"]).map(scope => ({ value: scope, label: SCOPES[scope] }))}
+                    />
+                  ),
+                },
+                {
+                  title: "要求", width: 62,
+                  render: (_, rule, index) => (
+                    <Select
+                      aria-label={`${rule.id} 要求`}
+                      size="small"
+                      variant="borderless"
+                      value={rule.requirement}
+                      style={{ width: 74 }}
+                      popupMatchSelectWidth={false}
+                      onChange={(value) => patchRule(index, { requirement: value })}
+                      options={[{ value: "required", label: "必填" }, { value: "optional", label: "选填" }]}
+                    />
+                  ),
+                },
+                {
+                  title: "例外", width: 56,
+                  render: (_, rule, index) => (
+                    <Select
+                      aria-label={`${rule.id} 例外`}
+                      size="small"
+                      variant="borderless"
+                      value={rule.exception_of || ""}
+                      style={{ width: 70 }}
+                      popupMatchSelectWidth={false}
+                      onChange={(value) => patchRule(index, { exception_of: value || null })}
+                      options={[
+                        { value: "", label: "无" },
+                        ...draft.rules.filter(r => r.id !== rule.id && r.scope === "all" && r.field === rule.field).map(r => ({ value: r.id, label: r.id })),
+                      ]}
+                    />
+                  ),
+                },
+                { title: "依据", render: (_, rule) => <span className="rules-evidence">{rule.evidence.join("、")}</span> },
+              ]}
+            />
             {draft.rules.length === 0 && <p className="rules-hint">模型没有给出规则，只提出了问题。</p>}
             <h3 className="rules-sub">待确认问题（{draft.issues.length}）</h3>
             <ul className="rules-issues">{draft.issues.map((issue) => <li key={issue.id} data-kind={issue.kind}>
-              <b>{issue.id} · {KINDS[issue.kind] || issue.kind}</b><span>{issue.question}</span><small>{issue.evidence.join("、")}{issue.related_rules.length ? ` · ${issue.related_rules.join("、")}` : ""}</small>
+              <b>{issue.id} · {KINDS[issue.kind] || issue.kind}</b><span>{issue.question}</span>
+              <small>{issue.evidence.join("、")}{issue.related_rules.length ? ` · ${issue.related_rules.join("、")}` : ""}</small>
             </li>)}</ul>
             <h3 className="rules-sub">原文对账（{draft.coverage.length} / {paragraphList.length}）</h3>
             <ul className="rules-coverage">{draft.coverage.map((row) => <li key={row.paragraph_id}>
               <b>{row.paragraph_id}</b><span>{row.kind}{row.target_ids.length ? ` · ${row.target_ids.join("、")}` : ""}</span>{row.reason && <small>{row.reason}</small>}
             </li>)}</ul>
             <div className="rules-actions">
-              <input className="rules-note-input" placeholder="修订说明（可选，例如：工作人员也必填）" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-label="修订说明" />
-              <button className="rules-primary" disabled={!!busy || !dirty || !session} onClick={() => void save()}>保存为新修订</button>
+              <Input className="rules-note-input" placeholder="修订说明（可选，例如：工作人员也必填）" maxLength={500} value={note}
+                onChange={(e) => setNote(e.target.value)} aria-label="修订说明" />
+              <Button type="primary" disabled={!!busy || !dirty || !session} onClick={() => void save()}>保存为新修订</Button>
             </div>
             {session && <p className="rules-hint">{dirty ? "有未保存修改。" : `当前基于第 ${session.latest_revision} 次修订。`}{session.diff && session.diff.rules_changed.length > 0 && ` 本次变化：${session.diff.rules_changed.join("、")}`}</p>}
           </>}
@@ -239,36 +311,50 @@ export default function RulesPage() {
 
         <aside className="rules-pane rules-side" aria-labelledby="rules-side-title">
           <h2 id="rules-side-title">确认与执行</h2>
-          <dl className="rules-state">
-            <div><dt>状态</dt><dd data-state={session?.status}>{session ? STATUS_LABEL[session.status] || session.status : "未开始"}</dd></div>
-            <div><dt>最新修订</dt><dd>{session?.latest_revision ?? "—"}</dd></div>
-            <div><dt>已确认版本</dt><dd>{session?.confirmed_version ? `v${session.confirmed_version}` : "—"}</dd></div>
-            <div><dt>草稿摘要</dt><dd className="rules-sha">{session?.latest_draft_sha ? session.latest_draft_sha.slice(0, 12) : "—"}</dd></div>
-          </dl>
-          {latest && !latest.ok && <p className="rules-warning">这条修订未通过结构校验，不能确认。可查看失败原因并人工修订。</p>}
+          <Descriptions size="small" column={2} className="rules-state" items={[
+            { key: "status", label: "状态", children: <Tag color={session?.status === "confirmed" ? "green" : session?.status === "failed" ? "red" : "default"}>{session ? STATUS_LABEL[session.status] || session.status : "未开始"}</Tag> },
+            { key: "revision", label: "最新修订", children: session?.latest_revision ?? "—" },
+            { key: "confirmed", label: "已确认版本", children: session?.confirmed_version ? `v${session.confirmed_version}` : "—" },
+            { key: "sha", label: "草稿摘要", children: <span className="rules-sha">{session?.latest_draft_sha ? session.latest_draft_sha.slice(0, 12) : "—"}</span> },
+          ]} />
+          {latest && !latest.ok && <Alert type="warning" showIcon message="这条修订未通过结构校验，不能确认。可查看失败原因并人工修订。" />}
           {session?.needs_confirmation && <div className="rules-confirm">
-            <label><input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> 我已逐条核对规则、问题与原文依据</label>
-            <button className="rules-primary" disabled={!checked || !!busy || !latestOk} onClick={() => void confirm()}>确认为版本 v{(session.confirmed_version || 0) + 1}</button>
+            <Checkbox checked={checked} onChange={(e) => setChecked(e.target.checked)}>我已逐条核对规则、问题与原文依据</Checkbox>
+            <Button type="primary" disabled={!checked || !!busy || !latestOk} onClick={() => void confirm()}>确认为版本 v{(session.confirmed_version || 0) + 1}</Button>
           </div>}
           {session?.confirmed_version && !session.needs_confirmation && <p className="rules-hint">当前修订已确认，可直接执行；再次修改需重新确认。</p>}
 
           <h3 className="rules-sub">用已确认版本检查材料</h3>
           {session?.versions.length ? <>
-            <label className="rules-inline">版本 <select value={version} onChange={(e) => setVersion(Number(e.target.value))}>{session.versions.map((row) => <option key={row.version} value={row.version}>v{row.version} · 第 {row.revision} 次修订</option>)}</select></label>
-            <label className="rules-inline">报名人 <select value={applicant} onChange={(e) => setApplicant(e.target.value)}><option value="student">学生</option><option value="staff">工作人员</option></select></label>
-            <textarea rows={4} maxLength={4000} value={material} onChange={(e) => setMaterial(e.target.value)} aria-label="材料正文" />
-            <div className="rules-actions"><button className="rules-primary" disabled={!!busy || !material.trim()} onClick={() => void execute()}>执行检查</button></div>
+            <div className="rules-inline">
+              <span>版本</span>
+              <Select size="small" value={version} onChange={setVersion} style={{ flex: 1 }}
+                options={session.versions.map(row => ({ value: row.version, label: `v${row.version} · 第 ${row.revision} 次修订` }))} />
+            </div>
+            <div className="rules-inline">
+              <span>报名人</span>
+              <Select size="small" value={applicant} onChange={setApplicant} style={{ flex: 1 }}
+                options={[{ value: "student", label: "学生" }, { value: "staff", label: "工作人员" }]} />
+            </div>
+            <Input.TextArea rows={4} maxLength={4000} value={material} onChange={(e) => setMaterial(e.target.value)} aria-label="材料正文" />
+            <div className="rules-actions"><Button type="primary" disabled={!!busy || !material.trim()} onClick={() => void execute()}>执行检查</Button></div>
           </> : <p className="rules-hint">确认一个版本后才能执行。执行只用已确认规则，模型只负责读取材料是否填写。</p>}
 
           {execution?.result && <div className="rules-result">
             <h3 className="rules-sub">执行结果 · v{execution.version} · {SCOPES[execution.applicant]}</h3>
             <p className="rules-overall" data-verdict={execution.result.overall}>{execution.result.overall}</p>
-            <table className="rules-table"><thead><tr><th>检查项</th><th>状态</th><th>依据</th></tr></thead>
-              <tbody>{execution.result.items.map((row) => <tr key={row.field}>
-                <td>{row.field}</td>
-                <td><span className="rules-verdict" data-verdict={row.status}>{row.status}</span></td>
-                <td>{row.rule_ids.join("、") || "—"}<small className="rules-reason">{row.reason}</small></td>
-              </tr>)}</tbody></table>
+            <Table
+              size="small"
+              pagination={false}
+              rowKey="field"
+              className="rules-table"
+              dataSource={execution.result.items}
+              columns={[
+                { title: "检查项", dataIndex: "field" },
+                { title: "状态", render: (_, row) => <Tag color={verdictColor(row.status)}>{row.status}</Tag> },
+                { title: "依据", render: (_, row) => <>{row.rule_ids.join("、") || "—"}<small className="rules-reason">{row.reason}</small></> },
+              ]}
+            />
             <p className="rules-hint">材料读取：姓名{execution.presence?.has_name ? "已填" : "未填"}、邮箱{execution.presence?.has_email ? "已填" : "未填"}。只判断是否填写，不判断内容真假。</p>
           </div>}
           {session && session.executions.length > 0 && <>

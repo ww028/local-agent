@@ -1,0 +1,48 @@
+/* antd fine-tuning for a dense, flat workbench. Theme tokens live in src/theme.ts. */
+
+.ant-typography { margin-bottom: 0; }
+
+/* Menu: flat rails, no rounded "card" highlight */
+.sidebar .ant-menu-light .ant-menu-item-selected { font-weight: 600; }
+.sidebar .ant-menu-inline .ant-menu-item { width: 100%; }
+.sidebar .ant-menu-item .anticon { font-size: 15px; }
+
+/* Tables: dense, borderless body, thin rules */
+.ant-table.ant-table-small .ant-table-thead > tr > th { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
+.ant-table.ant-table-small .ant-table-tbody > tr > td { font-size: 12.5px; }
+.ant-table-wrapper .ant-table { background: transparent; }
+.ant-table-wrapper .ant-table-container { border-inline: 0 !important; }
+.rules-table .ant-table-thead > tr > th { padding-left: 4px !important; padding-right: 4px !important; background: transparent; }
+.rules-table .ant-table-tbody > tr > td { padding: 2px 4px !important; }
+.rules-table .ant-select-selector { padding-inline: 2px !important; }
+.rules-evidence { color: #7d899f; font-size: 11.5px; }
+
+/* Steps: compact vertical rail used by the precheck workflow */
+.precheck-progress .ant-steps-item { padding-bottom: 4px; }
+.precheck-progress .ant-steps-item-icon { width: 22px; height: 22px; margin-inline-end: 8px; }
+.precheck-progress .ant-steps-item-icon .ant-steps-icon { font-size: 11px; }
+.precheck-progress .ant-steps-item-title { font-size: 13px; line-height: 22px; }
+.precheck-progress .ant-steps-item-tail { inset-inline-start: 11px; }
+
+/* Misc */
+.ant-popover .ant-popover-inner { padding: 12px; }
+.ant-alert { align-items: flex-start; }
+.ant-alert .ant-alert-message { font-size: 13px; }
+.ant-collapse-ghost > .ant-collapse-item > .ant-collapse-header { padding-inline: 0; }
+.ant-tag { margin-inline-end: 0; }
+.ant-descriptions-item-label { font-size: 11.5px; color: #7d899f !important; }
+.ant-descriptions-item-content { font-size: 13px; }
+
+/* Compact pagination + empty states for tool-style pages */
+.ant-pagination { justify-content: center; gap: 4px; }
+.ant-pagination .ant-pagination-prev,
+.ant-pagination .ant-pagination-next,
+.ant-pagination .ant-pagination-simple-pager { flex: 0 0 auto; }
+.ant-empty-image { height: 52px; }
+.ant-empty-description { font-size: 12.5px; color: #8b95a7; }
+
+/* Run list: keep title on one line so the timestamp stays on the right */
+.run-item-head > :first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-panel { background: transparent; border-left: 2px solid #e4e9f2; border-radius: 0; padding: 4px 0 4px 10px; }
+.run-item-head { flex-wrap: nowrap; }
+.run-item-head .push-right, .run-item-head .ant-tag, .run-item-head .muted { flex: 0 0 auto; white-space: nowrap; }
