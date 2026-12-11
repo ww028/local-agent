@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import ChatPage from "./pages/ChatPage";
 import DocumentsPage from "./pages/DocumentsPage";
@@ -26,24 +27,34 @@ function Icon({ name }: { name: string }) {
 }
 
 export default function App() {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const onChange = (event: MediaQueryListEvent) => setSidebarCollapsed(event.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
   return (
-    <div className="layout">
-      <aside className="sidebar">
+    <div className={`layout${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+      <aside className="sidebar" aria-label="主导航">
         <div className="brand-row">
           <span className="brand">local-agent</span>
-          <svg className="brand-chevron" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/></svg>
-          <span className="brand-grow" />
+          <button className="sidebar-toggle" type="button" onClick={() => setSidebarCollapsed(value => !value)} aria-label={sidebarCollapsed ? "展开导航" : "收起导航"} aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? "展开导航" : "收起导航"}>
+            <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path d="M3 3h12v12H3zM7 3v12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/></svg>
+          </button>
         </div>
         <span className="brand-sub">本地优先 · 完全离线</span>
         <nav>
-          <NavLink to="/" end><Icon name="chat" /><span>对话</span></NavLink>
-          <NavLink to="/documents"><Icon name="docs" /><span>知识库</span></NavLink>
-          <NavLink to="/precheck"><Icon name="jobs" /><span>材料预审 · 实验</span></NavLink>
-          <NavLink to="/terminal" title="实验功能：命令可能修改文件或结束进程，使用前检查计划"><Icon name="terminal" /><span>AI终端 · 实验</span></NavLink>
-          <NavLink to="/browser"><Icon name="browser" /><span>浏览器读取 · 实验</span></NavLink>
-          <NavLink to="/memory"><Icon name="docs" /><span>项目记忆</span></NavLink>
-          <NavLink to="/jobs"><Icon name="jobs" /><span>任务中心</span></NavLink>
-          <NavLink to="/runs"><Icon name="runs" /><span>执行记录</span></NavLink>
+          <NavLink to="/" end aria-label="对话" title="对话"><Icon name="chat" /><span>对话</span></NavLink>
+          <NavLink to="/documents" aria-label="知识库" title="知识库"><Icon name="docs" /><span>知识库</span></NavLink>
+          <NavLink to="/precheck" aria-label="材料预审 · 实验" title="材料预审 · 实验"><Icon name="jobs" /><span>材料预审 · 实验</span></NavLink>
+          <NavLink to="/terminal" aria-label="AI终端 · 实验" title="AI终端 · 实验：命令可能修改文件或结束进程，使用前检查计划"><Icon name="terminal" /><span>AI终端 · 实验</span></NavLink>
+          <NavLink to="/browser" aria-label="浏览器读取 · 实验" title="浏览器读取 · 实验"><Icon name="browser" /><span>浏览器读取 · 实验</span></NavLink>
+          <NavLink to="/memory" aria-label="项目记忆" title="项目记忆"><Icon name="docs" /><span>项目记忆</span></NavLink>
+          <NavLink to="/jobs" aria-label="任务中心" title="任务中心"><Icon name="jobs" /><span>任务中心</span></NavLink>
+          <NavLink to="/runs" aria-label="执行记录" title="执行记录"><Icon name="runs" /><span>执行记录</span></NavLink>
         </nav>
         <div id="sidebar-conversations" className="sidebar-conversations" />
         <div className="side-user">

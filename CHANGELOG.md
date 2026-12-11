@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Responsive navigation
+- Replaced the fixed 268 px sidebar with a viewport-based width bounded to 196–224 px.
+- Added an accessible collapse/expand button and a 64 px icon rail; windows at or below
+  760 px default to the rail and can still expand navigation manually.
+- Retained accessible labels/tooltips and clipped long menu text rather than wrapping it.
+- Verified 25 frontend tests/build, browser widths 390/600/760/960/1110/1200/1440 px,
+  collapse/expand, navigation to the knowledge page and no document horizontal overflow.
+
 ### Long-document import foundation
 - Raised the per-file limit to configurable 32 MB and added merged multi-file import;
   each filename becomes a volume heading and segment title.

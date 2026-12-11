@@ -218,14 +218,24 @@ kbd { font-family:inherit; border:1px solid #c8d1e0; border-bottom-width:2px; bo
 
 
 /* Workbench shell — single sidebar, content, vertically sectioned inspector. */
-:root {color:#242424;background:#fff;font-size:14px;}
+:root {color:#242424;background:#fff;font-size:14px;--sidebar-width:clamp(196px,17vw,224px);}
 .layout {display:flex;height:100dvh;overflow:hidden;background:#fff;}
-.sidebar {width:268px;flex:0 0 268px;padding:22px 12px 0;background:#f7f7f7;border-right:1px solid #e9e9e9;gap:0;min-height:0;}
-.brand-row {display:flex;align-items:center;gap:8px;padding:0 8px;margin-bottom:18px;}
-.brand {margin:0;font-size:20px;color:#171717;}
+.sidebar {width:var(--sidebar-width);flex:0 0 var(--sidebar-width);padding:22px 12px 0;background:#f7f7f7;border-right:1px solid #e9e9e9;gap:0;min-height:0;min-width:0;}
+.brand-row {display:flex;align-items:center;gap:6px;padding:0 4px;margin-bottom:18px;}
+.brand {margin:0;font-size:18px;color:#171717;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sidebar-toggle {display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;margin-left:auto;padding:0;border:0;background:transparent;color:#737373;border-radius:6px;}
+.sidebar-toggle:hover {background:#e9e9e9;}
+.sidebar-toggle:focus-visible {outline:2px solid #3978e9;outline-offset:2px;}
 .brand-grow {flex:1;}.brand-chevron {color:#999;}.brand-sub {display:none;}
-.sidebar nav {display:flex;flex-direction:column;gap:4px;}
-.sidebar nav a {display:flex;gap:12px;align-items:center;padding:10px 12px;font-size:14px;color:#222;}
+.sidebar nav {display:flex;flex-direction:column;gap:4px;min-height:0;overflow-y:auto;scrollbar-width:thin;}
+.sidebar nav a {display:flex;gap:10px;align-items:center;padding:10px 8px;font-size:14px;color:#222;flex-shrink:0;}
+.sidebar nav a span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sidebar-collapsed .sidebar {width:64px;flex-basis:64px;padding:22px 8px 0;}
+.sidebar-collapsed .brand-row {padding:0;justify-content:center;}
+.sidebar-collapsed .sidebar-toggle {margin:0;}
+.sidebar-collapsed .brand,.sidebar-collapsed .sidebar nav a span,.sidebar-collapsed .sidebar-conversations,.sidebar-collapsed .side-user-text,.sidebar-collapsed .side-user>svg {display:none;}
+.sidebar-collapsed .sidebar nav a {justify-content:center;padding:10px 0;}
+.sidebar-collapsed .side-user {justify-content:center;padding:15px 0;}
 .sidebar nav a.active {background:#ececec;color:#111;}
 .nav-icon {width:20px;height:20px;flex-shrink:0;}
 .sidebar-conversations {flex:1;overflow:auto;min-height:0;margin-top:16px;margin-right:-12px;padding-right:8px;scrollbar-width:thin;scrollbar-color:#c4c4c4 transparent;}
@@ -291,8 +301,9 @@ kbd { font-family:inherit; border:1px solid #c8d1e0; border-bottom-width:2px; bo
 .conversation-menu button.danger {color:#f04444;border-top:1px solid #eee;border-radius:0 0 7px 7px;}
 .history-item .conversation-more {display:grid;place-items:center;flex:0 0 28px;height:28px;border-radius:7px;}
 .history-item .conversation-more:hover,.history-item .conversation-more[aria-expanded=true] {background:#e9e9e9;opacity:1;}
-@media(max-width:1000px){.console-summary,.chat-summary {width:225px;flex-basis:225px;}.sidebar {width:225px;flex-basis:225px;}.messages{padding:22px;}}
-@media(max-width:760px){.console-summary,.chat-summary{display:none;}.sidebar{width:210px;flex-basis:210px;}.layout{flex-direction:row;}.sidebar nav{overflow:visible;}.terminal-tools input{display:none;}}
+@media(max-width:1000px){.console-summary,.chat-summary {width:225px;flex-basis:225px;}.messages{padding:22px;}}
+@media(max-width:760px){.console-summary,.chat-summary{display:none;}.layout{flex-direction:row;}.terminal-tools input{display:none;}}
+@media(max-width:600px){.sidebar{padding:14px 8px 0;}.sidebar-collapsed .sidebar{padding-top:14px;}}
 
 .question-link {display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 8px;margin:2px 0;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:#444;}
 .question-link:hover{background:#f3f3f3;}
