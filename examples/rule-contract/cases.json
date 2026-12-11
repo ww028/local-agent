@@ -1,0 +1,67 @@
+[
+  {
+    "id": "A01",
+    "source": "本页面用于社区志愿活动报名。\n所有报名人必须填写申请人姓名。\n学生必须填写联系人邮箱。\n工作人员可以不填写联系人邮箱。",
+    "draft": {
+      "rules": [
+        {"id": "R1", "field": "申请人姓名", "scope": "all", "requirement": "required", "exception_of": null, "evidence": ["P2"]},
+        {"id": "R2", "field": "联系人邮箱", "scope": "student", "requirement": "required", "exception_of": null, "evidence": ["P3"]},
+        {"id": "R3", "field": "联系人邮箱", "scope": "staff", "requirement": "optional", "exception_of": null, "evidence": ["P4"]}
+      ],
+      "issues": [],
+      "coverage": [
+        {"paragraph_id": "P1", "kind": "background", "target_ids": [], "reason": "说明页面用途，不产生必填性约束"},
+        {"paragraph_id": "P2", "kind": "rule", "target_ids": ["R1"], "reason": ""},
+        {"paragraph_id": "P3", "kind": "rule", "target_ids": ["R2"], "reason": ""},
+        {"paragraph_id": "P4", "kind": "rule", "target_ids": ["R3"], "reason": ""}
+      ]
+    }
+  },
+  {
+    "id": "A02",
+    "source": "联系方式按情况填写。\n联系人邮箱最多输入100个字符。",
+    "draft": {
+      "rules": [],
+      "issues": [
+        {"id": "Q1", "kind": "ambiguity", "question": "联系方式指什么字段，哪些报名人在什么条件下必须填写？", "evidence": ["P1"], "related_rules": []},
+        {"id": "Q2", "kind": "unsupported", "question": "保留邮箱100字符上限；当前必填性引擎不支持长度校验，字符计数方式需后续明确。", "evidence": ["P2"], "related_rules": []}
+      ],
+      "coverage": [
+        {"paragraph_id": "P1", "kind": "issue", "target_ids": ["Q1"], "reason": ""},
+        {"paragraph_id": "P2", "kind": "issue", "target_ids": ["Q2"], "reason": ""}
+      ]
+    }
+  },
+  {
+    "id": "A03",
+    "source": "所有报名人必须填写联系人邮箱。\n工作人员例外，可以不填联系人邮箱。",
+    "draft": {
+      "rules": [
+        {"id": "R1", "field": "联系人邮箱", "scope": "all", "requirement": "required", "exception_of": null, "evidence": ["P1"]},
+        {"id": "R2", "field": "联系人邮箱", "scope": "staff", "requirement": "optional", "exception_of": "R1", "evidence": ["P2"]}
+      ],
+      "issues": [],
+      "coverage": [
+        {"paragraph_id": "P1", "kind": "rule", "target_ids": ["R1"], "reason": ""},
+        {"paragraph_id": "P2", "kind": "rule", "target_ids": ["R2"], "reason": ""}
+      ]
+    }
+  },
+  {
+    "id": "A04",
+    "source": "学生必须填写联系人邮箱。\n学生可以不填写联系人邮箱。",
+    "draft": {
+      "rules": [
+        {"id": "R1", "field": "联系人邮箱", "scope": "student", "requirement": "required", "exception_of": null, "evidence": ["P1"]},
+        {"id": "R2", "field": "联系人邮箱", "scope": "student", "requirement": "optional", "exception_of": null, "evidence": ["P2"]}
+      ],
+      "issues": [
+        {"id": "Q1", "kind": "conflict", "question": "学生邮箱必填和选填要求冲突，请确认，不能自行选择一条覆盖。", "evidence": ["P1", "P2"], "related_rules": ["R1", "R2"]}
+      ],
+      "coverage": [
+        {"paragraph_id": "P1", "kind": "mixed", "target_ids": ["R1", "Q1"], "reason": ""},
+        {"paragraph_id": "P2", "kind": "mixed", "target_ids": ["R2", "Q1"], "reason": ""}
+      ]
+    }
+  }
+]

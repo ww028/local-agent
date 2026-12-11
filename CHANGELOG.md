@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Aim 2 Step 1 rule contract
+- Added a pure-standard-library rule/issue/source-coverage validator, strict JSON ingress,
+  bounded counts and source text, one-level exception references and snapshot hashes.
+- Added four synthetic reference cases, an offline CLI with negative checks and a semantic
+  error control, and 45 focused tests; 217 backend regression tests passed.
+- Structural validity never means semantic correctness, confirmation or execution.
+  No model calls, new API/UI or change to the material precheck workflow.
+
 ### Responsive navigation
 - Replaced the fixed 268 px sidebar with a viewport-based width bounded to 196–224 px.
 - Added an accessible collapse/expand button and a 64 px icon rail; windows at or below
