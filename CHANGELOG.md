@@ -6,6 +6,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Aim 2 Step 2-7 rule studio
+- Added a rule studio that turns a pasted PRD into checkable rules: paragraph-numbered
+  extraction with strict JSON ingress, one call and no repair, structural validation
+  reusing the Step 1 contract.
+- Added append-only revisions and confirmed versions: revisions must build on the latest
+  draft, confirmation requires a valid structure plus a matching draft digest, and versions
+  are never rewritten.
+- Added execution against a confirmed version only: required-field presence per scope with
+  one-level exceptions, six per-field verdicts, three overall verdicts, and explicit refusal
+  on conflict, ambiguity or missing basis.
+- Added source change handling (new revision, old version still executable, re-confirmation
+  required) and interruption recovery (cancelled or restarted extractions fail instead of
+  resuming silently).
+- Added `/rules` page with three flat panes, container-query folding, per-row rule editing,
+  whole-draft JSON editing, confirmation gate and execution history; it stores no business
+  data and only remembers the last session id.
+- Added `scripts/eval-rule-extraction.py` (same six synthetic cases, v1 4/6 exact rule match,
+  v2 6/6 with coverage normalization) and `scripts/acceptance-rule-studio.py` (18 assertions
+  against the real server and a real local model).
+- Verified 24 rule-studio tests, existing backend regression, ruff, frontend build, and
+  browser walk-through on the built-in browser; the first acceptance run had one wrong
+  assertion in the script itself, fixed before the 18/18 pass.
+- Limits: two fields only, presence only (no format, length or truth), single machine with no
+  identity signature, six author-written samples are not a generalization benchmark.
+
 ### Aim 2 Step 1 rule contract
 - Added a pure-standard-library rule/issue/source-coverage validator, strict JSON ingress,
   bounded counts and source text, one-level exception references and snapshot hashes.

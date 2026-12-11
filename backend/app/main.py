@@ -19,7 +19,9 @@ from app.ollama_client import OllamaChatModel, OllamaEmbeddingModel
 from app.precheck import make_router as make_precheck_router, precheck
 from app.precheck_rag import RuleIndex
 from app.precheck_workflow import Workflow, make_workflow_router
-from app.routes import browser, chats, documents, jobs, memory, models, terminal
+from app.routes import browser, chats, documents, jobs, memory, models, rule_studio, terminal
+from app.rule_studio_service import RuleStudioService
+from app.store.rule_studio import RuleStudioRepository
 from app.store.browser import BrowserPairingStore
 from app.store.chats import ChatRepository
 from app.store.db import get_connection
@@ -62,6 +64,8 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
         await app.state.jobs.start()
         app.state.terminal = TerminalService(app.state, TerminalRepository(conn))
         await app.state.terminal.start()
+        app.state.rule_studio = RuleStudioService(
+            RuleStudioRepository(config.db_path.with_name('rule-studio.db')))
         try:
             yield
         finally:
@@ -145,6 +149,7 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
 
     app.include_router(make_precheck_router(run_precheck))
     app.include_router(make_workflow_router(Workflow(config.db_path.with_name('precheck-workflows.db'))))
+    app.include_router(rule_studio.make_router(lambda: app.state.rule_studio))
 
     @app.get("/api/runs")
     async def list_runs(request: Request):
@@ -172,7 +177,7 @@ def create_app(settings: Settings | None = None, chat_model=None) -> FastAPI:
 
         @app.get("/{route:path}", include_in_schema=False)
         async def web(route: str):
-            if route not in {"", "documents", "runs", "jobs", "terminal", "browser", "memory", "precheck"}:
+            if route not in {"", "documents", "runs", "jobs", "terminal", "browser", "memory", "precheck", "rules"}:
                 raise HTTPException(404, "Not found")
             return FileResponse(dist / "index.html")
 

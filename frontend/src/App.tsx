@@ -8,6 +8,7 @@ import TerminalPage from "./pages/TerminalPage";
 import BrowserPage from "./pages/BrowserPage";
 import MemoryPage from "./pages/MemoryPage";
 import PrecheckPage from "./pages/PrecheckPage";
+import RulesPage from "./pages/RulesPage";
 
 const ICONS: Record<string, string> = {
   chat: "M4 4h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H8l-4 3V5a1 1 0 0 1 1-1Z",
@@ -50,6 +51,7 @@ export default function App() {
           <NavLink to="/" end aria-label="对话" title="对话"><Icon name="chat" /><span>对话</span></NavLink>
           <NavLink to="/documents" aria-label="知识库" title="知识库"><Icon name="docs" /><span>知识库</span></NavLink>
           <NavLink to="/precheck" aria-label="材料预审 · 实验" title="材料预审 · 实验"><Icon name="jobs" /><span>材料预审 · 实验</span></NavLink>
+          <NavLink to="/rules" aria-label="规则工作台 · Aim 2" title="规则工作台 · Aim 2：PRD 拆规则、人工确认后按版本执行"><Icon name="jobs" /><span>规则工作台 · Aim 2</span></NavLink>
           <NavLink to="/terminal" aria-label="AI终端 · 实验" title="AI终端 · 实验：命令可能修改文件或结束进程，使用前检查计划"><Icon name="terminal" /><span>AI终端 · 实验</span></NavLink>
           <NavLink to="/browser" aria-label="浏览器读取 · 实验" title="浏览器读取 · 实验"><Icon name="browser" /><span>浏览器读取 · 实验</span></NavLink>
           <NavLink to="/memory" aria-label="项目记忆" title="项目记忆"><Icon name="docs" /><span>项目记忆</span></NavLink>
@@ -72,6 +74,7 @@ export default function App() {
           <Route path="/jobs" element={<JobsPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/precheck" element={<PrecheckPage />} />
+          <Route path="/rules" element={<RulesPage />} />
           <Route path="/runs" element={<RunsPage />} />
         </Routes>
       </main>

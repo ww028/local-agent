@@ -1,0 +1,183 @@
+{
+  "scope": "real local server + qwen3:14b through public HTTP only",
+  "base": "http://127.0.0.1:8000",
+  "started_at": "2026-12-11T18:39:45+0800",
+  "checks": [
+    {
+      "name": "server health",
+      "ok": true,
+      "detail": {
+        "status": "ok",
+        "phase": 3,
+        "knowledge_base": true,
+        "agent": true
+      }
+    },
+    {
+      "name": "create returns 201",
+      "ok": true,
+      "detail": {
+        "status": 201
+      }
+    },
+    {
+      "name": "extraction produced a revision",
+      "ok": true,
+      "detail": {
+        "status": "draft",
+        "error": null
+      }
+    },
+    {
+      "name": "extraction is structurally valid",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "execute before confirm is refused",
+      "ok": true,
+      "detail": {
+        "code": "no_version",
+        "message": "该版本不存在，请先确认草稿"
+      }
+    },
+    {
+      "name": "human revision accepted",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "confirm creates version 1",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "confirm is idempotent",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "missing email is a gap",
+      "ok": true,
+      "detail": {
+        "applicant": "student",
+        "items": [
+          {
+            "field": "申请人姓名",
+            "status": "齐全",
+            "rule_ids": [
+              "R1"
+            ],
+            "reason": "按通用规则",
+            "present": true
+          },
+          {
+            "field": "联系人邮箱",
+            "status": "缺项",
+            "rule_ids": [
+              "R2"
+            ],
+            "reason": "按通用规则",
+            "present": false
+          }
+        ],
+        "overall": "缺项"
+      }
+    },
+    {
+      "name": "filled email passes",
+      "ok": true,
+      "detail": {
+        "applicant": "student",
+        "items": [
+          {
+            "field": "申请人姓名",
+            "status": "齐全",
+            "rule_ids": [
+              "R1"
+            ],
+            "reason": "按通用规则",
+            "present": true
+          },
+          {
+            "field": "联系人邮箱",
+            "status": "齐全",
+            "rule_ids": [
+              "R2"
+            ],
+            "reason": "按通用规则",
+            "present": true
+          }
+        ],
+        "overall": "通过"
+      }
+    },
+    {
+      "name": "staff gap also reported",
+      "ok": true,
+      "detail": [
+        {
+          "field": "申请人姓名",
+          "status": "齐全",
+          "rule_ids": [
+            "R1"
+          ],
+          "reason": "按通用规则",
+          "present": true
+        },
+        {
+          "field": "联系人邮箱",
+          "status": "缺项",
+          "rule_ids": [
+            "R2"
+          ],
+          "reason": "按通用规则",
+          "present": false
+        }
+      ]
+    },
+    {
+      "name": "source change adds a revision",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "source change requires re-confirmation",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "old version survives",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "old version still executable",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "new revision confirms as version 2",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "v2 applies the student exception",
+      "ok": true,
+      "detail": {
+        "申请人姓名": "齐全",
+        "联系人邮箱": "选填"
+      }
+    },
+    {
+      "name": "v2 keeps staff required",
+      "ok": true,
+      "detail": {
+        "申请人姓名": "齐全",
+        "联系人邮箱": "缺项"
+      }
+    }
+  ],
+  "ok": true,
+  "finished_at": "2026-12-11T18:40:32+0800"
+}

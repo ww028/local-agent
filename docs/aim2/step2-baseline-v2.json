@@ -1,0 +1,595 @@
+{
+  "scope": "single-model, single-call, no repair, synthetic cases, local only",
+  "model": "qwen3:14b",
+  "prompt": "v2",
+  "note": "样例由提示词作者编写，不能作为泛化准确率；人工语义核对需另行记录。",
+  "started_at": "2026-12-11T18:37:10+0800",
+  "summary": {
+    "cases": 6,
+    "contract_pass": 6,
+    "contract_pass_rate": 1.0,
+    "exact_rule_match": 6,
+    "exact_rule_match_rate": 1.0,
+    "issue_kind_match": 6,
+    "total_elapsed_ms": 46323
+  },
+  "results": [
+    {
+      "id": "A01",
+      "origin": "repo-example",
+      "source": "本页面用于社区志愿活动报名。\n所有报名人必须填写申请人姓名。\n学生必须填写联系人邮箱。\n工作人员可以不填写联系人邮箱。",
+      "model": "qwen3:14b",
+      "prompt_version": "rules-v2",
+      "contract_ok": true,
+      "error": null,
+      "contract": {
+        "snapshot_sha256": "09b27bf53db9ae50786f54c27257f88f88c3426ca8dda620ddbc8c4bb08a8e57",
+        "paragraphs": 4,
+        "rules": 3,
+        "issues": 0,
+        "contract_valid": true,
+        "semantic_review": "not_performed",
+        "confirmed": false,
+        "executed": false
+      },
+      "raw": "{\n  \"rules\": [\n    {\n      \"id\": \"R1\",\n      \"field\": \"申请人姓名\",\n      \"scope\": \"all\",\n      \"requirement\": \"required\",\n      \"exception_of\": null,\n      \"evidence\": [\"P2\"]\n    },\n    {\n      \"id\": \"R2\",\n      \"field\": \"联系人邮箱\",\n      \"scope\": \"student\",\n      \"requirement\": \"required\",\n      \"exception_of\": null,\n      \"evidence\": [\"P3\"]\n    },\n    {\n      \"id\": \"R3\",\n      \"field\": \"联系人邮箱\",\n      \"scope\": \"staff\",\n      \"requirement\": \"optional\",\n      \"exception_of\": null,\n      \"evidence\": [\"P4\"]\n    }\n  ],\n  \"issues\": [],\n  \"coverage\": [\n    {\n      \"paragraph_id\": \"P1\",\n      \"kind\": \"background\",\n      \"target_ids\": [],\n      \"reason\": \"该段落仅说明页面用途，与必填性无关\"\n    },\n    {\n      \"paragraph_id\": \"P2\",\n      \"kind\": \"rule\",\n      \"target_ids\": [\"R1\"],\n      \"reason\": \"\"\n    },\n    {\n      \"paragraph_id\": \"P3\",\n      \"kind\": \"rule\",\n      \"target_ids\": [\"R2\"],\n      \"reason\": \"\"\n    },\n    {\n      \"paragraph_id\": \"P4\",\n      \"kind\": \"rule\",\n      \"target_ids\": [\"R3\"],\n      \"reason\": \"\"\n    }\n  ]\n}",
+      "draft": {
+        "rules": [
+          {
+            "id": "R1",
+            "field": "申请人姓名",
+            "scope": "all",
+            "requirement": "required",
+            "exception_of": null,
+            "evidence": [
+              "P2"
+            ]
+          },
+          {
+            "id": "R2",
+            "field": "联系人邮箱",
+            "scope": "student",
+            "requirement": "required",
+            "exception_of": null,
+            "evidence": [
+              "P3"
+            ]
+          },
+          {
+            "id": "R3",
+            "field": "联系人邮箱",
+            "scope": "staff",
+            "requirement": "optional",
+            "exception_of": null,
+            "evidence": [
+              "P4"
+            ]
+          }
+        ],
+        "issues": [],
+        "coverage": [
+          {
+            "paragraph_id": "P1",
+            "kind": "background",
+            "target_ids": [],
+            "reason": "该段落仅说明页面用途，与必填性无关"
+          },
+          {
+            "paragraph_id": "P2",
+            "kind": "rule",
+            "target_ids": [
+              "R1"
+            ],
+            "reason": ""
+          },
+          {
+            "paragraph_id": "P3",
+            "kind": "rule",
+            "target_ids": [
+              "R2"
+            ],
+            "reason": ""
+          },
+          {
+            "paragraph_id": "P4",
+            "kind": "rule",
+            "target_ids": [
+              "R3"
+            ],
+            "reason": ""
+          }
+        ]
+      },
+      "expected_rules": [
+        {
+          "id": "R1",
+          "field": "申请人姓名",
+          "scope": "all",
+          "requirement": "required",
+          "exception_of": null,
+          "evidence": [
+            "P2"
+          ]
+        },
+        {
+          "id": "R2",
+          "field": "联系人邮箱",
+          "scope": "student",
+          "requirement": "required",
+          "exception_of": null,
+          "evidence": [
+            "P3"
+          ]
+        },
+        {
+          "id": "R3",
+          "field": "联系人邮箱",
+          "scope": "staff",
+          "requirement": "optional",
+          "exception_of": null,
+          "evidence": [
+            "P4"
+          ]
+        }
+      ],
+      "score": {
+        "matched": 3,
+        "missing": [],
+        "extra": [],
+        "recall": 1.0,
+        "precision": 1.0,
+        "issue_kinds_expected": [],
+        "issue_kinds_actual": [],
+        "issue_kind_match": true
+      },
+      "elapsed_ms": 11649
+    },
+    {
+      "id": "A02",
+      "origin": "repo-example",
+      "source": "联系方式按情况填写。\n联系人邮箱最多输入100个字符。",
+      "model": "qwen3:14b",
+      "prompt_version": "rules-v2",
+      "contract_ok": true,
+      "error": null,
+      "contract": {
+        "snapshot_sha256": "701acfd1213057549d6e8880d89091cc015bbcfb3ff331cf07b31c0c7042313d",
+        "paragraphs": 2,
+        "rules": 0,
+        "issues": 2,
+        "contract_valid": true,
+        "semantic_review": "not_performed",
+        "confirmed": false,
+        "executed": false
+      },
+      "raw": "{\n  \"rules\": [],\n  \"issues\": [\n    {\n      \"id\": \"I1\",\n      \"kind\": \"ambiguity\",\n      \"question\": \"联系方式按情况填写。\",\n      \"evidence\": [\"P1\"],\n      \"related_rules\": []\n    },\n    {\n      \"id\": \"I2\",\n      \"kind\": \"unsupported\",\n      \"question\": \"联系人邮箱最多输入100个字符。\",\n      \"evidence\": [\"P2\"],\n      \"related_rules\": []\n    }\n  ],\n  \"coverage\": [\n    {\n      \"paragraph_id\": \"P1\",\n      \"kind\": \"issue\",\n      \"target_ids\": [\"I1\"],\n      \"reason\": \"\"\n    },\n    {\n      \"paragraph_id\": \"P2\",\n      \"kind\": \"issue\",\n      \"target_ids\": [\"I2\"],\n      \"reason\": \"\"\n    }\n  ]\n}",
+      "draft": {
+        "rules": [],
+        "issues": [
+          {
+            "id": "I1",
+            "kind": "ambiguity",
+            "question": "联系方式按情况填写。",
+            "evidence": [
+              "P1"
+            ],
+            "related_rules": []
+          },
+          {
+            "id": "I2",
+            "kind": "unsupported",
+            "question": "联系人邮箱最多输入100个字符。",
+            "evidence": [
+              "P2"
+            ],
+            "related_rules": []
+          }
+        ],
+        "coverage": [
+          {
+            "paragraph_id": "P1",
+            "kind": "issue",
+            "target_ids": [
+              "I1"
+            ],
+            "reason": ""
+          },
+          {
+            "paragraph_id": "P2",
+            "kind": "issue",
+            "target_ids": [
+              "I2"
+            ],
+            "reason": ""
+          }
+        ]
+      },
+      "expected_rules": [],
+      "score": {
+        "matched": 0,
+        "missing": [],
+        "extra": [],
+        "recall": 1.0,
+        "precision": 1.0,
+        "issue_kinds_expected": [
+          "ambiguity",
+          "unsupported"
+        ],
+        "issue_kinds_actual": [
+          "ambiguity",
+          "unsupported"
+        ],
+        "issue_kind_match": true
+      },
+      "elapsed_ms": 6652
+    },
+    {
+      "id": "A03",
+      "origin": "repo-example",
+      "source": "所有报名人必须填写联系人邮箱。\n工作人员例外，可以不填联系人邮箱。",
+      "model": "qwen3:14b",
+      "prompt_version": "rules-v2",
+      "contract_ok": true,
+      "error": null,
+      "contract": {
+        "snapshot_sha256": "d72a20c84a1cc41563ea886c80e7bdacb6618f89adcf953eb3d369f3d01068a5",
+        "paragraphs": 2,
+        "rules": 2,
+        "issues": 0,
+        "contract_valid": true,
+        "semantic_review": "not_performed",
+        "confirmed": false,
+        "executed": false
+      },
+      "raw": "{\n  \"rules\": [\n    {\n      \"id\": \"R1\",\n      \"field\": \"联系人邮箱\",\n      \"scope\": \"all\",\n      \"requirement\": \"required\",\n      \"exception_of\": null,\n      \"evidence\": [\"P1\"]\n    },\n    {\n      \"id\": \"R2\",\n      \"field\": \"联系人邮箱\",\n      \"scope\": \"staff\",\n      \"requirement\": \"optional\",\n      \"exception_of\": \"R1\",\n      \"evidence\": [\"P2\"]\n    }\n  ],\n  \"issues\": [],\n  \"coverage\": [\n    {\n      \"paragraph_id\": \"P1\",\n      \"kind\": \"rule\",\n      \"target_ids\": [\"R1\", \"R2\"],\n\n      \"reason\": \"\"\n    },\n    {\n      \"paragraph_id\": \"P2\",\n      \"kind\": \"rule\",\n      \"target_ids\": [\"R1\", \"R2\"],\n      \"reason\": \"\"\n    }\n  ]\n}",
+      "draft": {
+        "rules": [
+          {
+            "id": "R1",
+            "field": "联系人邮箱",
+            "scope": "all",
+            "requirement": "required",
+            "exception_of": null,
+            "evidence": [
+              "P1"
+            ]
+          },
+          {
+            "id": "R2",
+            "field": "联系人邮箱",
+            "scope": "staff",
+            "requirement": "optional",
+            "exception_of": "R1",
+            "evidence": [
+              "P2"
+            ]
+          }
+        ],
+        "issues": [],
+        "coverage": [
+          {
+            "paragraph_id": "P1",
+            "kind": "rule",
+            "target_ids": [
+              "R1"
+            ],
+            "reason": ""
+          },
+          {
+            "paragraph_id": "P2",
+            "kind": "rule",
+            "target_ids": [
+              "R2"
+            ],
+            "reason": ""
+          }
+        ]
+      },
+      "expected_rules": [
+        {
+          "id": "R1",
+          "field": "联系人邮箱",
+          "scope": "all",
+          "requirement": "required",
+          "exception_of": null,
+          "evidence": [
+            "P1"
+          ]
+        },
+        {
+          "id": "R2",
+          "field": "联系人邮箱",
+          "scope": "staff",
+          "requirement": "optional",
+          "exception_of": "R1",
+          "evidence": [
+            "P2"
+          ]
+        }
+      ],
+      "score": {
+        "matched": 2,
+        "missing": [],
+        "extra": [],
+        "recall": 1.0,
+        "precision": 1.0,
+        "issue_kinds_expected": [],
+        "issue_kinds_actual": [],
+        "issue_kind_match": true
+      },
+      "elapsed_ms": 7257
+    },
+    {
+      "id": "A04",
+      "origin": "repo-example",
+      "source": "学生必须填写联系人邮箱。\n学生可以不填写联系人邮箱。",
+      "model": "qwen3:14b",
+      "prompt_version": "rules-v2",
+      "contract_ok": true,
+      "error": null,
+      "contract": {
+        "snapshot_sha256": "1f9739a782e8ed12a44eee7d0b406af58f75a5637fe77023342ee6f2bd52df76",
+        "paragraphs": 2,
+        "rules": 2,
+        "issues": 1,
+        "contract_valid": true,
+        "semantic_review": "not_performed",
+        "confirmed": false,
+        "executed": false
+      },
+      "raw": "{\n  \"rules\": [\n    {\n      \"id\": \"R1\",\n      \"field\": \"联系人邮箱\",\n      \"scope\": \"student\",\n      \"requirement\": \"required\",\n      \"exception_of\": null,\n      \"evidence\": [\"P1\"]\n    },\n    {\n      \"id\": \"R2\",\n      \"field\": \"联系人邮箱\",\n      \"scope\": \"student\",\n      \"requirement\": \"optional\",\n      \"exception_of\": null,\n      \"evidence\": [\"P2\"]\n    }\n  ],\n  \"issues\": [\n    {\n      \"id\": \"I1\",\n      \"kind\": \"conflict\",\n      \"question\": \"学生是否需要填写联系人邮箱存在冲突。\",\n      \"evidence\": [\"P1\", \"P2\"],\n      \"related_rules\": [\"R1\", \"R2\"]\n    }\n  ],\n  \"coverage\": [\n    {\n      \"paragraph_id\": \"P1\",\n      \"kind\": \"rule\",\n      \"target_ids\": [\"R1\", \"I1\"],\n\n    \"reason\": \"\"\n    },\n    {\n      \"paragraph_id\": \"P2\",\n      \"kind\": \"rule\",\n      \"target_ids\": [\"R2\", \"I1\"],\n\n    \"reason\": \"\"\n    }\n  ]\n}",
+      "draft": {
+        "rules": [
+          {
+            "id": "R1",
+            "field": "联系人邮箱",
+            "scope": "student",
+            "requirement": "required",
+            "exception_of": null,
+            "evidence": [
+              "P1"
+            ]
+          },
+          {
+            "id": "R2",
+            "field": "联系人邮箱",
+            "scope": "student",
+            "requirement": "optional",
+            "exception_of": null,
+            "evidence": [
+              "P2"
+            ]
+          }
+        ],
+        "issues": [
+          {
+            "id": "I1",
+            "kind": "conflict",
+            "question": "学生是否需要填写联系人邮箱存在冲突。",
+            "evidence": [
+              "P1",
+              "P2"
+            ],
+            "related_rules": [
+              "R1",
+              "R2"
+            ]
+          }
+        ],
+        "coverage": [
+          {
+            "paragraph_id": "P1",
+            "kind": "mixed",
+            "target_ids": [
+              "R1",
+              "I1"
+            ],
+            "reason": ""
+          },
+          {
+            "paragraph_id": "P2",
+            "kind": "mixed",
+            "target_ids": [
+              "R2",
+              "I1"
+            ],
+            "reason": ""
+          }
+        ]
+      },
+      "expected_rules": [
+        {
+          "id": "R1",
+          "field": "联系人邮箱",
+          "scope": "student",
+          "requirement": "required",
+          "exception_of": null,
+          "evidence": [
+            "P1"
+          ]
+        },
+        {
+          "id": "R2",
+          "field": "联系人邮箱",
+          "scope": "student",
+          "requirement": "optional",
+          "exception_of": null,
+          "evidence": [
+            "P2"
+          ]
+        }
+      ],
+      "score": {
+        "matched": 2,
+        "missing": [],
+        "extra": [],
+        "recall": 1.0,
+        "precision": 1.0,
+        "issue_kinds_expected": [
+          "conflict"
+        ],
+        "issue_kinds_actual": [
+          "conflict"
+        ],
+        "issue_kind_match": true
+      },
+      "elapsed_ms": 9680
+    },
+    {
+      "id": "A05",
+      "origin": "held-out-authored",
+      "source": "所有报名人必须填写申请人姓名。\n联系人邮箱为选填。",
+      "model": "qwen3:14b",
+      "prompt_version": "rules-v2",
+      "contract_ok": true,
+      "error": null,
+      "contract": {
+        "snapshot_sha256": "9f9a0fbf38d9836aa428c2f55f6e2f4d7eeff068a4565b61d35842c5f42d2713",
+        "paragraphs": 2,
+        "rules": 2,
+        "issues": 0,
+        "contract_valid": true,
+        "semantic_review": "not_performed",
+        "confirmed": false,
+        "executed": false
+      },
+      "raw": "{\n  \"rules\": [\n    {\n      \"id\": \"R1\",\n      \"field\": \"申请人姓名\",\n      \"scope\": \"all\",\n      \"requirement\": \"required\",\n      \"exception_of\": null,\n      \"evidence\": [\"P1\"]\n    },\n    {\n      \"id\": \"R2\",\n      \"field\": \"联系人邮箱\",\n      \"scope\": \"all\",\n      \"requirement\": \"optional\",\n      \"exception_of\": null,\n      \"evidence\": [\"P2\"]\n    }\n  ],\n  \"issues\": [],\n  \"coverage\": [\n    {\n      \"paragraph_id\": \"P1\",\n      \"kind\": \"rule\",\n      \"target_ids\": [\"R1\", \"R2\"],\n      \"reason\": \"\"\n    },\n    {\n      \"paragraph_id\": \"P2\",\n      \"kind\": \"rule\",\n      \"target_ids\": [\"R1\", \"R2\"],\n      \"reason\": \"\"\n    }\n  ]\n}",
+      "draft": {
+        "rules": [
+          {
+            "id": "R1",
+            "field": "申请人姓名",
+            "scope": "all",
+            "requirement": "required",
+            "exception_of": null,
+            "evidence": [
+              "P1"
+            ]
+          },
+          {
+            "id": "R2",
+            "field": "联系人邮箱",
+            "scope": "all",
+            "requirement": "optional",
+            "exception_of": null,
+            "evidence": [
+              "P2"
+            ]
+          }
+        ],
+        "issues": [],
+        "coverage": [
+          {
+            "paragraph_id": "P1",
+            "kind": "rule",
+            "target_ids": [
+              "R1"
+            ],
+            "reason": ""
+          },
+          {
+            "paragraph_id": "P2",
+            "kind": "rule",
+            "target_ids": [
+              "R2"
+            ],
+            "reason": ""
+          }
+        ]
+      },
+      "expected_rules": [
+        {
+          "id": "R1",
+          "field": "申请人姓名",
+          "scope": "all",
+          "requirement": "required",
+          "exception_of": null,
+          "evidence": [
+            "P1"
+          ]
+        },
+        {
+          "id": "R2",
+          "field": "联系人邮箱",
+          "scope": "all",
+          "requirement": "optional",
+          "exception_of": null,
+          "evidence": [
+            "P2"
+          ]
+        }
+      ],
+      "score": {
+        "matched": 2,
+        "missing": [],
+        "extra": [],
+        "recall": 1.0,
+        "precision": 1.0,
+        "issue_kinds_expected": [],
+        "issue_kinds_actual": [],
+        "issue_kind_match": true
+      },
+      "elapsed_ms": 7282
+    },
+    {
+      "id": "A06",
+      "origin": "held-out-authored",
+      "source": "申请人姓名或联系人邮箱至少填写一项。",
+      "model": "qwen3:14b",
+      "prompt_version": "rules-v2",
+      "contract_ok": true,
+      "error": null,
+      "contract": {
+        "snapshot_sha256": "760423ffd2062432eea6534e7ff64640515daf649ed7abd8687736fe3ff4d9ac",
+        "paragraphs": 1,
+        "rules": 0,
+        "issues": 1,
+        "contract_valid": true,
+        "semantic_review": "not_performed",
+        "confirmed": false,
+        "executed": false
+      },
+      "raw": "{\n  \"rules\": [],\n  \"issues\": [\n    {\n      \"id\": \"I1\",\n      \"kind\": \"unsupported\",\n      \"question\": \"申请人姓名或联系人邮箱至少填写一项。\",\n      \"evidence\": [\"P1\"],\n      \"related_rules\": []\n    }\n  ],\n  \"coverage\": [\n    {\n      \"paragraph_id\": \"P1\",\n      \"kind\": \"issue\",\n      \"target_ids\": [\"I1\"],\n      \"reason\": \"\"\n    }\n  ]\n}",
+      "draft": {
+        "rules": [],
+        "issues": [
+          {
+            "id": "I1",
+            "kind": "unsupported",
+            "question": "申请人姓名或联系人邮箱至少填写一项。",
+            "evidence": [
+              "P1"
+            ],
+            "related_rules": []
+          }
+        ],
+        "coverage": [
+          {
+            "paragraph_id": "P1",
+            "kind": "issue",
+            "target_ids": [
+              "I1"
+            ],
+            "reason": ""
+          }
+        ]
+      },
+      "expected_rules": [],
+      "score": {
+        "matched": 0,
+        "missing": [],
+        "extra": [],
+        "recall": 1.0,
+        "precision": 1.0,
+        "issue_kinds_expected": [
+          "unsupported"
+        ],
+        "issue_kinds_actual": [
+          "unsupported"
+        ],
+        "issue_kind_match": true
+      },
+      "elapsed_ms": 3803
+    }
+  ]
+}
